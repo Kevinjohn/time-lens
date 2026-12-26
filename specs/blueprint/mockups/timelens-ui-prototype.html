@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TimeLens — Interactive 5-View UI Reference Blueprint</title>
+<style>
+  :root {
+    --tl-base: #f4f5f8;
+    --tl-surface: #ffffff;
+    --tl-line: #e6e8ee;
+    --tl-line-soft: #eef0f5;
+    --tl-ink: #1c2230;
+    --tl-muted: #5b6472;
+    --tl-faint: #636c7c;
+    --tl-brand: #c2410c;
+    --tl-brand-strong: #9a3412;
+    --tl-brand-soft: #ffedd5;
+    --tl-brand-soft-ink: #9a3412;
+    --tl-ok: #047857;
+    --tl-ok-soft: #d1fae5;
+    --tl-ok-soft-ink: #065f46;
+    --tl-warn: #d97706;
+    --tl-warn-soft: #fef3c7;
+    --tl-warn-soft-ink: #92400e;
+    --tl-danger: #e11d48;
+    --tl-danger-soft: #ffe4e6;
+    --tl-danger-soft-ink: #be123c;
+    --tl-sidebar: #192434;
+    --tl-sidebar-border: #354356;
+    --tl-sidebar-ink: #f1f5fb;
+    --tl-sidebar-muted: #b9c6d6;
+    --tl-toolbar: #e4e9f1;
+    --tl-toolbar-border: #c3cddb;
+    --tl-filterbar: #f0f3f8;
+    --tl-filterbar-border: #d5dde8;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--tl-ink);
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .app-shell {
+    display: flex;
+    border: 1px solid var(--tl-toolbar-border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--tl-base);
+    color: var(--tl-ink);
+    box-shadow: 0 8px 28px -12px rgba(15, 23, 42, 0.22);
+  }
+
+  /* Dark Navy Sidebar (exact CapacityLens chrome) */
+  .sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--tl-sidebar);
+    color: var(--tl-sidebar-ink);
+    border-right: 1px solid var(--tl-sidebar-border);
+    display: flex;
+    flex-direction: column;
+    padding: 12px 8px;
+    gap: 10px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px 8px;
+    border-bottom: 1px solid var(--tl-sidebar-border);
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--tl-brand);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .brand-name { font-weight: 600; font-size: 13px; line-height: 1.1; }
+  .brand-co { font-size: 11px; color: var(--tl-sidebar-muted); }
+
+  .nav-group-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--tl-sidebar-muted);
+    padding: 0 8px;
+    margin-top: 2px;
+  }
+  .nav-btn {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--tl-sidebar-muted);
+    text-align: left;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .nav-btn.active {
+    background: rgba(194, 65, 12, 0.28);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: inset 2px 0 0 #fb923c;
+  }
+  .nav-badge {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--tl-brand);
+    color: #fff;
+    font-weight: 600;
+  }
+  .sidebar-foot {
+    margin-top: auto;
+    border-top: 1px solid var(--tl-sidebar-border);
+    padding-top: 8px;
+    font-size: 11px;
+    color: var(--tl-sidebar-muted);
+    padding-inline: 6px;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 1px 4px;
+    border: 1px solid var(--tl-sidebar-border);
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--tl-sidebar-ink);
+  }
+
+  /* Main Area */
+  .main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--tl-base);
+  }
+
+  /* Toolbar + Running Timer Pill */
+  .toolbar {
+    min-height: 48px;
+    background: var(--tl-toolbar);
+    border-bottom: 1px solid var(--tl-toolbar-border);
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .page-title { font-weight: 700; font-size: 13.5px; color: var(--tl-ink); }
+  .seg-tabs {
+    display: inline-flex;
+    background: #d5dde8;
+    padding: 2px;
+    border-radius: 6px;
+    gap: 2px;
+  }
+  .seg-tab {
+    border: 0;
+    background: transparent;
+    color: var(--tl-muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .seg-tab.active {
+    background: #fff;
+    color: var(--tl-ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+
+  .timer-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--tl-surface);
+    border: 1px solid #10b981;
+    border-radius: 999px;
+    padding: 3px 4px 3px 9px;
+    font-size: 11.5px;
+    box-shadow: 0 1px 3px rgba(4, 120, 87, 0.12);
+  }
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tl-ok);
+    box-shadow: 0 0 0 3px var(--tl-ok-soft);
+  }
+  .timer-stop-btn {
+    border: 0;
+    background: var(--tl-danger-soft);
+    color: var(--tl-danger-soft-ink);
+    font-weight: 600;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .screen { display: none; flex-direction: column; gap: 10px; }
+  .screen.active { display: flex; }
+
+  /* Cards & Badges */
+  .card {
+    background: var(--tl-surface);
+    border: 1px solid var(--tl-line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .card-pad { padding: 10px 12px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .b-ok { background: var(--tl-ok-soft); color: var(--tl-ok-soft-ink); }
+  .b-warn { background: var(--tl-warn-soft); color: var(--tl-warn-soft-ink); }
+  .b-danger { background: var(--tl-danger-soft); color: var(--tl-danger-soft-ink); }
+  .b-brand { background: var(--tl-brand-soft); color: var(--tl-brand-soft-ink); }
+  .b-muted { background: var(--tl-base); color: var(--tl-muted); border: 1px solid var(--tl-line); }
+
+  .btn {
+    border: 1px solid var(--tl-line);
+    background: #fff;
+    color: var(--tl-ink);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: var(--tl-brand-strong);
+    border-color: var(--tl-brand-strong);
+    color: #fff;
+  }
+  .btn-ok {
+    background: var(--tl-ok);
+    border-color: var(--tl-ok);
+    color: #fff;
+  }
+  .btn-ghost-danger {
+    background: var(--tl-danger-soft);
+    border-color: transparent;
+    color: var(--tl-danger-soft-ink);
+  }
+
+  /* Day Strip */
+  .day-strip {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border-bottom: 1px solid var(--tl-line);
+  }
+  .day-cell {
+    padding: 6px 4px;
+    text-align: center;
+    border-right: 1px solid var(--tl-line-soft);
+    background: #fff;
+  }
+  .day-cell:last-child { border-right: 0; }
+  .day-cell.wknd { background: #f8f9fb; color: var(--tl-faint); }
+  .day-cell.today {
+    background: var(--tl-brand-soft);
+    box-shadow: inset 0 -2px 0 var(--tl-brand);
+  }
+  .day-name { font-size: 10.5px; color: var(--tl-muted); font-weight: 600; }
+  .day-hrs { font-size: 12.5px; font-weight: 700; margin-top: 1px; }
+
+  /* Quick Add Bar */
+  .quick-add {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1.4fr 66px auto;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--tl-filterbar);
+    border-bottom: 1px solid var(--tl-filterbar-border);
+    align-items: center;
+  }
+  .input-sim {
+    height: 30px;
+    line-height: 28px;
+    background: #fff;
+    border: 1px solid #bec9d8;
+    border-radius: 5px;
+    padding: 0 8px;
+    display: block;
+    font-size: 12px;
+    color: var(--tl-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .input-sim.muted { color: var(--tl-faint); }
+
+  /* Entry Rows */
+  .entry-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--tl-line-soft);
+  }
+  .entry-row:last-child { border-bottom: 0; }
+  .entry-left { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+  .swatch { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+  .entry-title { font-weight: 600; font-size: 12.5px; }
+  .entry-client { color: var(--tl-muted); font-weight: 500; }
+  .entry-note { font-size: 11.5px; color: var(--tl-muted); margin-top: 1px; }
+  .entry-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .dur-big { font-weight: 700; font-size: 13px; min-width: 44px; text-align: right; }
+
+  /* Week Grid */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--tl-muted);
+    background: var(--tl-filterbar);
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--tl-line);
+    white-space: nowrap;
+  }
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--tl-line-soft);
+    vertical-align: middle;
+  }
+  .wk-input {
+    width: 44px;
+    height: 26px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: #fff;
+    display: inline-grid;
+    place-items: center;
+  }
+  .wk-multi {
+    width: 48px;
+    height: 26px;
+    border: 1.5px solid var(--tl-brand);
+    background: var(--tl-brand-soft);
+    color: var(--tl-brand-soft-ink);
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .popover-box {
+    margin: 8px 10px;
+    border: 1px solid var(--tl-brand);
+    background: #fffaf5;
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+  .popover-head {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+    color: var(--tl-brand-strong);
+    margin-bottom: 5px;
+  }
+
+  /* Budget Burn Bars */
+  .burn-track {
+    width: 110px;
+    height: 7px;
+    background: var(--tl-line);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .burn-fill { height: 100%; border-radius: 999px; }
+
+  .alert-warn {
+    background: var(--tl-warn-soft);
+    color: var(--tl-warn-soft-ink);
+    border: 1px solid #fcd34d;
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .kpi {
+    background: #fff;
+    border: 1px solid var(--tl-line);
+    border-radius: 7px;
+    padding: 8px 10px;
+  }
+  .kpi-lbl { font-size: 10.5px; color: var(--tl-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+  .kpi-val { font-size: 16px; font-weight: 700; margin-top: 2px; }
+  .kpi-sub { font-size: 11px; color: var(--tl-muted); }
+
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--tl-brand); outline-offset: 2px; }
+  .sidebar :focus-visible { outline-color: #fb923c; }
+  .nav-btn[aria-current="page"] { font-weight: 700; }
+  button:disabled { cursor: default; }
+  .nav-btn:disabled { opacity: .7; }
+  @media (max-width: 767px) {
+    .app-shell { display: block; }
+    .sidebar { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .sidebar-foot, .nav-group-label, .sidebar .example-nav { display: none; }
+    .sidebar .nav-btn { width: auto; }
+    .quick-add { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-row { grid-template-columns: 1fr; }
+    .entry-row, .foot-bar { flex-wrap: wrap; }
+  }
+
+  .foot-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--tl-filterbar);
+    border-top: 1px solid var(--tl-line);
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Shared Dark Navy Sidebar -->
+  <nav class="sidebar" aria-label="Reference screens">
+    <div class="brand-row">
+      <div class="brand-mark">TL</div>
+      <div>
+        <div class="brand-name">TimeLens</div>
+        <div class="brand-co">Northshore Digital</div>
+      </div>
+    </div>
+
+    <div class="nav-group-label">Work</div>
+    <button class="nav-btn active" data-nav="track" data-target="day"><span>Track</span></button>
+    <button class="nav-btn" data-nav="approvals" data-target="approvals"><span>Approvals</span><span class="nav-badge tabular">2</span></button>
+    <button class="nav-btn" data-nav="projects" data-target="projects"><span>Projects</span></button>
+    <button class="nav-btn" data-nav="reports" data-target="billing"><span>Reports</span></button>
+
+    <div class="nav-group-label">Manage</div>
+    <button class="nav-btn example-nav" disabled><span>Clients</span></button>
+    <button class="nav-btn example-nav" disabled><span>Tasks</span></button>
+    <button class="nav-btn example-nav" disabled><span>Team</span></button>
+    <button class="nav-btn example-nav" disabled><span>Settings</span></button>
+
+    <div class="sidebar-foot">
+      <div><span class="kbd">⌘K</span> Command palette</div>
+      <div style="margin-top:4px"><span id="sample-identity">Samir Ali · Member</span></div>
+    </div>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="main">
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <h1 class="page-title" id="toolbar-title" style="margin:0">Track · Wed 16 Dec 2026</h1>
+        <div class="seg-tabs" role="tablist" aria-label="Reference views, including sample role changes">
+          <button class="seg-tab active" role="tab" id="tab-day" aria-controls="screen-day" aria-selected="true" tabindex="0" data-target="day">Day</button>
+          <button class="seg-tab" role="tab" id="tab-week" aria-controls="screen-week" aria-selected="false" tabindex="-1" data-target="week">Week Grid</button>
+          <button class="seg-tab" role="tab" id="tab-projects" aria-controls="screen-projects" aria-selected="false" tabindex="-1" data-target="projects">Budgets</button>
+          <button class="seg-tab" role="tab" id="tab-approvals" aria-controls="screen-approvals" aria-selected="false" tabindex="-1" data-target="approvals">Approvals</button>
+          <button class="seg-tab" role="tab" id="tab-billing" aria-controls="screen-billing" aria-selected="false" tabindex="-1" data-target="billing">Billing</button>
+        </div>
+      </div>
+
+      <div class="timer-pill" id="sample-timer" title="Server-authoritative running timer (synced via SSE)">
+        <span class="pulse-dot"></span>
+        <span><strong>Storefront</strong> · Design</span>
+        <span class="tabular" style="font-weight:700;color:var(--tl-ok-soft-ink)">00:47:00</span>
+        <button class="timer-stop-btn" type="button" disabled>Stop</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <p class="reference-note">Reference views use illustrative data and switch sample identities. The reference tabs and multi-entry popover are interactive. Sidebar routes without a matching sample are disabled.</p>
+      <!-- SCREEN 1: TRACK DAY VIEW -->
+      <section class="screen active" id="screen-day" role="tabpanel" aria-labelledby="tab-day">
+        <div class="card">
+          <div class="day-strip tabular">
+            <div class="day-cell"><div class="day-name">Mon 14</div><div class="day-hrs">7:30</div></div>
+            <div class="day-cell"><div class="day-name">Tue 15</div><div class="day-hrs">8:00</div></div>
+            <div class="day-cell today"><div class="day-name">Wed 16</div><div class="day-hrs">5:47</div></div>
+            <div class="day-cell"><div class="day-name">Thu 17</div><div class="day-hrs">0:00</div></div>
+            <div class="day-cell"><div class="day-name">Fri 18</div><div class="day-hrs">0:00</div></div>
+            <div class="day-cell wknd"><div class="day-name">Sat 19</div><div class="day-hrs">0:00</div></div>
+            <div class="day-cell wknd"><div class="day-name">Sun 20</div><div class="day-hrs">0:00</div></div>
+          </div>
+
+          <div class="quick-add">
+            <div class="input-sim">Harbourline · Storefront Redesign</div>
+            <div class="input-sim">Engineering</div>
+            <div class="input-sim muted">What did you work on?</div>
+            <div class="input-sim tabular" style="text-align:center">1:30</div>
+            <button class="btn btn-primary" type="button" disabled>Log time</button>
+          </div>
+
+          <div class="entry-row" style="background:#f0fdf4">
+            <div class="entry-left">
+              <span class="swatch" style="background:#2d75da"></span>
+              <div>
+                <div class="entry-title"><span class="entry-client">Harbourline Retail</span> · Storefront Redesign <span class="badge b-ok" style="margin-left:4px">Running</span></div>
+                <div class="entry-note">Design · Checkout mobile breakpoint polish</div>
+              </div>
+            </div>
+            <div class="entry-right">
+              <span class="dur-big tabular" style="color:var(--tl-ok-soft-ink)">00:47:00</span>
+              <button class="btn btn-ghost-danger" type="button" disabled>Stop</button>
+            </div>
+          </div>
+
+          <div class="entry-row">
+            <div class="entry-left">
+              <span class="swatch" style="background:#ed841b"></span>
+              <div>
+                <div class="entry-title"><span class="entry-client">Kestrel Energy</span> · Grid Telemetry Portal</div>
+                <div class="entry-note">Engineering · WebSocket reconnection backoff &amp; chart state</div>
+              </div>
+            </div>
+            <div class="entry-right">
+              <span class="dur-big tabular">3:30</span>
+              <button class="btn" type="button" disabled>Resume</button>
+            </div>
+          </div>
+
+          <div class="entry-row">
+            <div class="entry-left">
+              <span class="swatch" style="background:#684327"></span>
+              <div>
+                <div class="entry-title"><span class="entry-client">Northshore Internal</span> · Studio Operations <span class="badge b-muted" style="margin-left:4px">Non-billable</span></div>
+                <div class="entry-note">Internal / Admin · Weekly studio stand-up</div>
+              </div>
+            </div>
+            <div class="entry-right">
+              <span class="dur-big tabular">1:30</span>
+              <button class="btn" type="button" disabled>Edit</button>
+            </div>
+          </div>
+
+          <div class="foot-bar">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="badge b-muted">Draft week</span>
+              <span class="tabular" style="color:var(--tl-muted)">Week total: <strong>21:17</strong> / 40:00</span>
+            </div>
+            <button class="btn" type="button" disabled title="Stop your running timer before submitting">Submit week for approval</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: TRACK WEEK GRID + MULTI-ENTRY POPOVER -->
+      <section class="screen" id="screen-week" role="tabpanel" aria-labelledby="tab-week">
+        <div class="alert-warn">
+          <div><strong>Returned by Hannah Patel:</strong> “Please split the client workshop from the design review on Monday.”</div>
+          <span class="badge b-warn">Returned</span>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Project · Task</th>
+                  <th scope="col" style="text-align:center">Mon 7</th>
+                  <th scope="col" style="text-align:center">Tue 8</th>
+                  <th scope="col" style="text-align:center">Wed 9</th>
+                  <th scope="col" style="text-align:center">Thu 10</th>
+                  <th scope="col" style="text-align:center">Fri 11</th>
+                  <th scope="col" style="text-align:center">Sat 12</th>
+                  <th scope="col" style="text-align:center">Sun 13</th>
+                  <th scope="col" style="text-align:right">Total</th>
+                  <th scope="col">Row action</th>
+                </tr>
+              </thead>
+              <tbody class="tabular">
+                <tr>
+                  <td>
+                    <div style="font-weight:600">Harbourline · Storefront</div>
+                    <div style="font-size:11px;color:var(--tl-muted)">Design · Billable</div>
+                  </td>
+                  <td style="text-align:center"><button class="wk-multi" id="toggle-popover" type="button" aria-expanded="false" aria-controls="multi-popover" title="Click to inspect 2 separate entries">4:00 ·2</button></td>
+                  <td style="text-align:center"><span class="wk-input">3:30</span></td>
+                  <td style="text-align:center"><span class="wk-input">4:00</span></td>
+                  <td style="text-align:center"><span class="wk-input">2:00</span></td>
+                  <td style="text-align:center"><span class="wk-input">3:00</span></td>
+                  <td style="text-align:center">—</td><td style="text-align:center">—</td>
+                  <td style="text-align:right;font-weight:700">16:30</td><td>—</td>
+                </tr>
+                <tr>
+                  <td>
+                    <div style="font-weight:600">Bramble · Editorial CMS</div>
+                    <div style="font-size:11px;color:var(--tl-muted)">Engineering · Billable</div>
+                  </td>
+                  <td style="text-align:center"><span class="wk-input">3:30</span></td>
+                  <td style="text-align:center"><span class="wk-input">4:30</span></td>
+                  <td style="text-align:center"><span class="wk-input">4:00</span></td>
+                  <td style="text-align:center"><span class="wk-input">6:00</span></td>
+                  <td style="text-align:center"><span class="wk-input">4:30</span></td>
+                  <td style="text-align:center">—</td><td style="text-align:center">—</td>
+                  <td style="text-align:right;font-weight:700">22:30</td><td>—</td>
+                </tr>
+              </tbody>
+              <tfoot class="tabular"><tr>
+                <th scope="row">Daily total</th><td>7:30</td><td>8:00</td><td>8:00</td>
+                <td>8:00</td><td>7:30</td><td>0:00</td><td>0:00</td><td>39:00</td><td></td>
+              </tr></tfoot>
+            </table>
+          </div>
+
+          <div class="popover-box" id="multi-popover" role="region" aria-label="Individual time entries" hidden>
+            <div class="popover-head">
+              <span>Mon 7 Dec · Harbourline Storefront · Design (2 separate entries — never merged)</span>
+              <span class="tabular">Sum: 4:00</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #fed7aa">
+              <span>1. Client workshop &amp; navigation IA</span>
+              <strong class="tabular">2:30</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:3px 0">
+              <span>2. Internal design critique &amp; token audit</span>
+              <strong class="tabular">1:30</strong>
+            </div>
+            <div style="margin-top:6px"><button class="btn" disabled>Edit</button> <button class="btn" disabled>Delete</button> <button class="btn" disabled>+ Add entry</button></div>
+          </div>
+
+          <div class="foot-bar">
+            <button class="btn" type="button" disabled>Copy last week's rows</button>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="tabular" style="font-weight:700">Total: 39:00</span>
+              <button class="btn btn-primary" type="button" disabled>Resubmit week</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: PROJECTS & BUDGET BURN -->
+      <section class="screen" id="screen-projects" role="tabpanel" aria-labelledby="tab-projects">
+        <div class="kpi-row tabular">
+          <div class="kpi">
+            <div class="kpi-lbl">Active Projects</div>
+            <div class="kpi-val">8</div>
+            <div class="kpi-sub">1 over · 1 approaching</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-lbl">Unbilled T&amp;M Value</div>
+            <div class="kpi-val">£240</div>
+            <div class="kpi-sub">2:00 approved, unbilled</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-lbl">Brand Refresh Sprint margin <span class="badge b-brand" style="font-size:9.5px">Admin+</span></div>
+            <div class="kpi-val" style="color:var(--tl-ok)">£11,520</div>
+            <div class="kpi-sub">£12,000 fee less £480 cost</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Client · Project</th>
+                  <th scope="col">Model</th>
+                  <th scope="col">Budget Burn</th>
+                  <th scope="col" style="text-align:right">Spent / Ceiling</th>
+                  <th scope="col" style="text-align:right">Status</th>
+                </tr>
+              </thead>
+              <tbody class="tabular">
+                <tr>
+                  <td><strong>Harbourline</strong> · Storefront Redesign</td>
+                  <td>Project £120/h</td>
+                  <td><div class="burn-track"><div class="burn-fill" style="width:45%;background:var(--tl-ok)"></div></div></td>
+                  <td style="text-align:right">54:00 / 120:00</td>
+                  <td style="text-align:right"><span class="badge b-ok">45%</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Kestrel</strong> · Grid Telemetry Portal</td>
+                  <td>Project £125/h</td>
+                  <td><div class="burn-track"><div class="burn-fill" style="width:86%;background:var(--tl-warn)"></div></div></td>
+                  <td style="text-align:right">£21,500 / £25,000</td>
+                  <td style="text-align:right"><span class="badge b-warn">86%</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Bramble</strong> · Editorial CMS Migration</td>
+                  <td>Person rate</td>
+                  <td><div class="burn-track"><div class="burn-fill" style="width:100%;background:var(--tl-danger)"></div></div></td>
+                  <td style="text-align:right">86:30 / 80:00</td>
+                  <td style="text-align:right"><span class="badge b-danger">108% Over</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Harbourline</strong> · Product Retainer</td>
+                  <td>Project £115/h</td>
+                  <td><div class="burn-track"><div class="burn-fill" style="width:63%;background:var(--tl-ok)"></div></div></td>
+                  <td style="text-align:right">38:00 / 60:00</td>
+                  <td style="text-align:right"><span class="badge b-ok">63%</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Project Atlas</strong> · Phase 1 Discovery <span class="badge b-muted">Private</span></td>
+                  <td>Project £150/h</td>
+                  <td><div class="burn-track"><div class="burn-fill" style="width:12.5%;background:var(--tl-ok)"></div></div></td>
+                  <td style="text-align:right">5:00 / 40:00</td>
+                  <td style="text-align:right"><span class="badge b-ok">12%</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: APPROVALS -->
+      <section class="screen" id="screen-approvals" role="tabpanel" aria-labelledby="tab-approvals">
+        <div class="card">
+          <div class="card-pad" style="border-bottom:1px solid var(--tl-line);display:flex;justify-content:space-between;align-items:center">
+            <strong>Pending approvals · w/c 7 Dec 2026</strong>
+            <span class="badge b-brand">2 submitted</span>
+          </div>
+          <div class="entry-row">
+            <div>
+              <div class="entry-title">Priya Vale <span class="badge b-muted">Member</span> <span class="badge b-danger">Day &gt; 12h</span></div>
+              <div class="entry-note tabular">13:00 logged · 0% billable · Studio Operations</div>
+            </div>
+            <div class="entry-right">
+              <button class="btn" type="button" disabled>Review</button>
+              <button class="btn" type="button" disabled>Return</button>
+              <button class="btn btn-ok" type="button" disabled>Approve</button>
+            </div>
+          </div>
+          <div class="entry-row">
+            <div>
+              <div class="entry-title">Oliver Hughes <span class="badge b-muted">Member</span></div>
+              <div class="entry-note tabular">1:00 logged · 0% billable · Studio Operations</div>
+            </div>
+            <div class="entry-right">
+              <button class="btn" type="button" disabled>Review</button>
+              <button class="btn" type="button" disabled>Return</button>
+              <button class="btn btn-ok" type="button" disabled>Approve</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 5: REPORTS, UNBILLED & BILLING -->
+      <section class="screen" id="screen-billing" role="tabpanel" aria-labelledby="tab-billing">
+        <div class="card">
+          <div class="card-pad" style="border-bottom:1px solid var(--tl-line);display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <strong>Reports · Unbilled &amp; Billing</strong>
+              <div class="entry-note">Approval required · 15-minute round-up</div>
+            </div>
+            <span class="badge b-ok tabular">2 entries · £240.00</span>
+          </div>
+          <div class="entry-row">
+            <div>
+              <div class="entry-title">Harbourline Retail · Storefront Redesign</div>
+              <div class="entry-note tabular">Hannah Patel · Design · 7 Dec · 1:00 · £120.00</div>
+            </div>
+          </div>
+          <div class="entry-row">
+            <div>
+              <div class="entry-title">Harbourline Retail · Storefront Redesign</div>
+              <div class="entry-note tabular">David Okafor · Design · 7 Dec · 1:00 · £120.00</div>
+            </div>
+          </div>
+          <div class="foot-bar">
+            <span class="tabular" style="font-size:11.5px;color:var(--tl-muted)">Raw: 2:00 · Billed: <strong>2:00</strong> · Period: 7 Dec 2026</span>
+            <button class="btn btn-primary" type="button" disabled>Create billing batch</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+  const titles = {
+    day: 'Track · Wed 16 Dec 2026',
+    week: 'Track · Week Grid (w/c 7 Dec 2026)',
+    projects: 'Projects & Budgets · Northshore Digital',
+    approvals: 'Approvals · Northshore Digital',
+    billing: 'Reports · Unbilled & Billing'
+  };
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function showScreen(key, focusTab = false) {
+    document.querySelectorAll('.screen').forEach(screen => {
+      screen.classList.toggle('active', screen.id === 'screen-' + key);
+    });
+    document.getElementById('toolbar-title').textContent = titles[key];
+    const memberView = key === 'day' || key === 'week';
+    document.getElementById('sample-identity').textContent = key === 'day'
+      ? 'Samir Ali · Member' : key === 'week' ? 'Sofia Marsh · Member' : 'David Okafor · Admin';
+    document.getElementById('sample-timer').hidden = key !== 'day';
+    document.querySelectorAll('[data-nav]').forEach(control => {
+      const nav = control.dataset.nav;
+      const noSample = (memberView && nav !== 'track') || (!memberView && nav === 'track');
+      control.disabled = noSample;
+      control.title = noSample ? 'Choose a matching sample using the reference tabs' : '';
+    });
+    document.querySelectorAll('[data-target]').forEach(control => {
+      const active = control.dataset.nav === 'track'
+        ? key === 'day' || key === 'week' : control.dataset.target === key;
+      control.classList.toggle('active', active);
+      if (control.getAttribute('role') === 'tab') {
+        control.setAttribute('aria-selected', String(active));
+        control.tabIndex = active ? 0 : -1;
+        if (active && focusTab) control.focus();
+      } else if (active) {
+        control.setAttribute('aria-current', 'page');
+      } else {
+        control.removeAttribute('aria-current');
+      }
+    });
+  }
+  document.querySelectorAll('[data-target]').forEach(control => {
+    control.addEventListener('click', () => showScreen(control.dataset.target));
+  });
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('keydown', event => {
+      let next;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      showScreen(tabs[next].dataset.target, true);
+    });
+  });
+  const popBtn = document.getElementById('toggle-popover');
+  const pop = document.getElementById('multi-popover');
+  popBtn.addEventListener('click', () => {
+    pop.hidden = !pop.hidden;
+    popBtn.setAttribute('aria-expanded', String(!pop.hidden));
+  });
+  document.getElementById('screen-week').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !pop.hidden) {
+      pop.hidden = true;
+      popBtn.setAttribute('aria-expanded', 'false');
+      popBtn.focus();
+    }
+  });
+  showScreen('day');
+</script>
+</body>
+</html>
