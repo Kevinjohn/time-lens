@@ -2,9 +2,15 @@
 
 ## 1. CapacityLens port manifest
 
-Use the local CapacityLens checkout `../floaty-v1` at
-`1a4548051d378f472db9a9cc09db048061b680c4`. Record the source commit with each
-port and trace its imports before adapting it. Preserve TimeLens routes,
+Use the [Lens COE plan](../LENS-COE-PLAN.md) to interpret this inventory.
+For each port, preserve the required behaviour and adapt only what the current
+slice consumes. Prefer a qualified package or an existing tested module
+where it meets the contract. Keep application policy and fixtures local.
+
+Read the CapacityLens source in `../floaty-v1` at commit
+`1848256fff9e7885d0ca5f4e277fc465d8cdfe06`. Use `git show <commit>:<path>`
+from that repository when its checkout differs. Record the source commit with
+each port and trace its imports before adapting it. Preserve TimeLens routes,
 permissions, data and tests. The reference supplies working patterns, and the
 requirements in 01–06 remain authoritative. Use pnpm for package operations.
 The native release uses SQLite in a single application process.
@@ -21,27 +27,70 @@ The native release uses SQLite in a single application process.
 - Port `scripts/ci/{run-gate.mjs,gateCommands.mjs,pre-push.mjs,check-changed.mjs,select-validation.mjs}`,
   `scripts/shared/{childProcess.mjs,childProcess.d.mts}` and the relevant
   tests. Start CI with the checks available in 0.1 and extend the gate as
-  workspaces land. Keep changed-path selection aligned with active checks.
+  workspaces land. Adapt `.github/actions/setup/action.yml`, both launchers
+  and changed-path tests so a clean install builds i18n before shared, then
+  runs backend code generation. Catalogue and Inlang settings changes must
+  trigger the affected shared, backend and frontend checks.
 - Port `scripts/build/{sync-adonisjs-public.mjs,check-bundle-budget.mjs,bundleBudget.mjs}`
-  and the budget tests and declarations. Enforce the 06 limits on entry JS
-  and all initial linked stylesheets. Fail on missing built assets.
+  and the budget tests and declarations. Guard the single module entry at
+  3,200,000 raw bytes and 1,000,000 gzip bytes, as in CapacityLens. Fail on
+  a missing entry or asset. Record initial JS and CSS sizes on the first
+  successful build and after changes to entry imports. See 06 for measurement.
 - Port `scripts/maintenance/{check-ui-primitives.mjs,ui-registry.mjs,check-dco.mjs,check-dco.test.mjs}`.
   Start `dco-ratifications.json` with `{}`. Update primitive hashes after
   adapting and reviewing the source. Use the pinned shadcn CLI and frontend
   working directory. Verify the checker detects a changed primitive.
 - Port `scripts/docs/{generate-story-tables.mjs,check-docs-navigation.mjs}` and
-  tests with the docs scaffold in 1.3. Adapt story markers and navigation.
+  tests with the root Starlight scaffold in 1.3. Adapt story markers and navigation.
+  Enable `starlight-image-zoom` for documentation screenshots as in the
+  CapacityLens Astro config. Preserve alt text and keyboard dismissal.
   In 0.5 port the minimal E2E server and server-scope helpers, run a
   Chromium smoke journey and test their isolation. Adapt
   `apps/backend/scripts/e2e_server.mjs` to TimeLens databases and routes.
   Add the E2E preset, run mode, worker helpers and remaining browser matrix
-  with their tests in 4.1.
+  with their tests in 4.1. Port `e2e/e2eCoverage.ts` and
+  `scripts/e2e/e2eCoveragePaths.mjs` with their integration points and
+  tests for opt-in Chromium coverage via `monocart-coverage-reports`.
 
 ### Backend and UI
 
 - Adapt `apps/backend/app/middleware/{request_logging,security_headers,force_json_response,container_bindings,session,account_gate,auth,company_scope}_middleware.ts`,
   the exception handler, logging safety and account operation service.
   Use the core body parser in 01 and one 1 MiB JSON body limit.
+- Adapt the receipt pruning task, shutdown handling and tests from
+  `app/services/storage_maintenance_service.ts`, `providers/maintenance_provider.ts`
+  and `tests/functional/storage_maintenance.spec.ts` at 0.5. Use the package
+  cutoff in 01 §5. Omit the CapacityLens planning mutation table and job.
+- Adapt `config/{app,cors,origin_guard,public_origin,shield}.ts` and `start/env.ts`
+  in `apps/backend`. Apply the origin, header and proxy rules from 01, including
+  the TimeLens request headers and the narrower set of trusted proxy options.
+- Adapt `bin/server.ts` and `start/resource_limits.ts` together. Wire the
+  configured Node server into the Ignitor HTTP start path. Strip incoming
+  `X-Request-Id` before the framework generates and echoes its own ID. Set
+  `maxConnections` to 512 and request and ordinary socket timeouts to 30 seconds.
+  Apply the longer idle timeout below only to established streams.
+  Rate-limit connection-drop logs to one per minute. Test the actual server
+  entry point and request ID handling.
+- Adapt `start/startup_checks.ts`, `app/services/schema_integrity_service.ts`,
+  `app/services/health/database_readiness_check.ts` and
+  `commands/{_operator_command,app_upgrade}.ts`. Enforce the production
+  schema check and the command-specific exceptions in 01 §4.1. In particular,
+  an empty database requires an upgrade before production can serve traffic.
+  Report operator failures without leaking secrets.
+- Adapt `app/services/models/{scoped_model,scalar_column}.ts` and
+  `database/schema_rules.ts` with Lucid schema generation enabled in database
+  config. Apply `withCompanyScope` and checked columns to the generated
+  models as specified in 03 §3. Port the refusal cases from
+  `tests/unit/company_isolation.spec.ts` and `tests/functional/model_round_trip.spec.ts`.
+- Adapt `app/services/installation_company_service.ts` for installation
+  discovery through the caller's transaction. Under the SQLite writer lock,
+  setup checks for an existing company and creates the first company and owner
+  together. Reject ambiguous discovery with `409 E_MULTIPLE_COMPANIES` and a
+  racing second setup with `409 E_COMPANY_ALREADY_INITIALIZED`. Retain unique
+  bootstrap operator evidence. Setup uses bootstrap recovery without a product
+  receipt.
+  Use this service wherever installation identity is required. Keep
+  `timelens:bootstrap-owner` and `timelens:reset-link` as the operator commands.
 - Adapt `apps/backend/app/services/auth/{current_actor_service,authorization_service,masquerade_authority_service,masquerade_control_service,masquerade_mode_service,password_sign_in_service,session_service,user_projection,managed_guard,password_confirmation_service}.ts`
   and `app/services/account_kit/{account_users,admission_rule_service,account_request_service}.ts`,
   plus the invitation link capture service. Use TimeLens permissions and
@@ -51,21 +100,42 @@ The native release uses SQLite in a single application process.
   pattern in `planning_events_provider.ts`. Close streams on shutdown.
   Port the exceptions actually imported by the adapted files, including
   identity authorization, membership lost, sign-in required, invalid credentials,
-  validation refusal, idempotency conflict and account Kit failure. Use the
+  validation refusal, idempotency conflict and Account Kit failure. Use the
   04 error envelope.
 - Port `apps/frontend/src/components/ui/*` and
   `components/{MasqueradeBanner,CommandPalette}.tsx`,
   `lib/{cn,theme,shortcutFilters,displayPrefs}.ts`, `hooks/useIsMobile.ts`
-  and `i18n/{index.ts,i18n.test.tsx}` with focused tests. Use
-  `apps/frontend/project.inlang/settings.json` and
-  `apps/frontend/messages/en.json` for English-only Paraglide. Compile
-  messages and generate the backend client registry before frontend checks.
+  and `i18n/{index.ts,runtime.ts,i18n.test.tsx}` with focused tests.
+  Adapt the tests to the English catalogue and include the compiler fixture
+  at `src/test/pseudoLocaleI18n.ts` only for tests that exercise it.
   Adapt navigation and command targets to 05 and 08.
+- Port `packages/i18n/{package.json,project.inlang/settings.json}` with the
+  TimeLens English catalogue from 08. Compile messages before checking any
+  consumer. Adapt `apps/frontend/vite.config.ts` to point Paraglide at the
+  workspace project and alias both `@timelens/i18n` subpaths to the live
+  `packages/i18n/dist/` modules for development and tests. Verify an edited
+  message appears without reinstalling injected workspace dependencies.
+  Generate the backend client registry before frontend checks.
+- Adapt `apps/frontend/index.html` and the backend’s
+  `app/controllers/spa_fallback_controller.ts` to render the English
+  document language, loading and no-script copy before React starts.
+  Escape inserted text and keep the fallback stateless. Use the same
+  generated messages in the browser. Do not add a language selector.
+- Keep the light default and use the sheet through 767px. From 768px,
+  collapse the 12rem sidebar initially at widths up to 1023px or heights up
+  to 480px unless the user has chosen otherwise. Adapt the theme to TimeLens
+  terracotta and retain the viewing countdown. The timer counts up. Verify
+  desktop, sheet and theme behaviour with the TimeLens routes. Translate the sidebar sheet title and description through Paraglide.
 - For native packaging in 4.2, adapt
   `scripts/release/build-release-archive.mjs`, `packaging/release/*` and
   `.github/workflows/{codeql,scorecard,security,release-tarballs}.yml`.
-  Stage the compiled backend and production dependencies as in 06. Build
-  `better-sqlite3` for each supported native architecture and test the archive.
+  Stage the compiled backend and production dependencies as in 06 using
+  `pnpm --filter @timelens/backend deploy --prod --legacy --no-optional <stage>`.
+  Keep `better-sqlite3` in required production dependencies. Adapt the
+  archive builder’s runtime helper into a native module. Preserve the approved
+  build-script policy, repair backend self-links and verify every
+  dependency link resolves inside the artifact. Build `better-sqlite3` for each
+  supported native architecture and test the extracted archive.
 
 ## 2. Backend auth and package glue
 
@@ -84,7 +154,10 @@ The native release uses SQLite in a single application process.
   and registration field mapping. Validate the display name. Do not duplicate
   these fields in `config/account_kit.ts`.
 - Compose `withInvitationEvidence` around the Access Control invitation
-  callback. For a company invitation, resolve the inviter in `trx` and check
+  callback. Kit invokes the callback once per matching invitation in ascending
+  scope order. Recheck each invitation’s own scope in the supplied transaction.
+  A failure rolls back the full acceptance. For a company invitation, require
+  the installation company, resolve the inviter in `trx` and check
   `authorize.manageInvitation` again. Refuse an unauthorised inviter before
   granting membership. Require `admission.eligibleDomain(invitation.email)`
   for both scopes and recheck admission after recording evidence. Use
@@ -103,8 +176,11 @@ The native release uses SQLite in a single application process.
   approval). Kit can consume all live invitations for one address together.
   A cancelled owner link must neither authorise setup nor break a later
   ordinary invitation to that address. Verify this against the pinned schema.
-- For host-issued invitation writes bind the real issuer’s current sign-in
-  and route scope to the request. Allow the initial permission preflight
+- Pass `scope: companyId` explicitly to Kit’s `invitations.list`, `send`,
+  `resend` and `revoke` for company routes. Never omit scope or accept an
+  operator invitation ID here. Treat any scope returned by `invitations.inspect`
+  as a preview. Acceptance rechecks the locked invitation. For issuer writes
+  bind the real issuer’s current sign-in and route scope to the request. Allow the initial permission preflight
   without a transaction. In the transactional authorisation callback
   recheck that sign-in through `currentInTransaction` and compare the
   actual invitation scope with the route. Do not query the root connection
@@ -152,26 +228,40 @@ pinned Account Kit registration guide.
 a membership or decision calls `POST /account/request-admission`. Pass the
 real web guard’s current sign-in to `admission.request(current)` outside any
 open transaction. The package records `requestedAt` once. Only those
-requests appear in `admission.list({ status: 'pending', limit: 25, ... })`.
+requests appear in `admission.list({ scope: companyId, status: 'pending', limit: 25, ... })`.
 Follow `nextCursor` to null even after short pages. GET bootstrap reads the
 record and never requests admission. Invitation recipients bypass this step.
 
-**Deciding a request.** For lists and explicit decisions pass the real actor ID,
+**Deciding a request.** Pass the authorised route’s `scope: companyId` to
+`admission.list`, `approve` and `reject`. Scope supplies policy context.
+The decision itself is account-wide. In `list` and `decide` check the
+approver’s current authority in that company. In `filterList` use the
+supplied transaction to return only eligible pending applicants, preserving
+the package’s order and cursor. Include eligible open applicants who have
+no membership. Exclude the actor, existing or suspended members, invitation
+records and ineligible accounts.
+
+For lists and explicit decisions pass the real actor ID,
 `credential: 'live'` and a `current({ trx })` callback that verifies
 `accountKit.authentication.currentInTransaction(current, trx)`, returns the
-verified actor ID and refuses revoked or inactive credentials. For an explicit
-decision, check current approver authority before looking up the subject. In
-that callback, with the package’s subject lock held, require a verified,
-domain-eligible applicant with a requested, undecided, non-invitation record
-and no membership. Use `admission.record(userId, trx)`. Never convert a
-decline into an approval through a stale button. Keep this explicit-request
-condition out of the shared inviter approval callback. The shared
-`authorize.decide` and `authorize.list` still enforce actor permissions.
-Use `approve` or `reject` with the package transaction owner.
+verified actor ID and refuses revoked or inactive credentials.
+
+For an explicit approval or decline only, extend that live `current({ trx })`
+callback. The package already holds the actor and subject locks. After
+verifying the session, check the actor’s current admission and company
+authority before looking up the applicant. Require verified email, an
+eligible domain and a requested, undecided, non-invitation record from
+`admission.record(userId, trx)`. Require no existing membership using
+`memberships.listScopesForUser({ userId, status: 'all', trx })` so suspended
+accounts count too. Reject a stale decision. The shared `authorize.decide`
+also runs for inviter approval with the invitation’s scope, so keep the
+explicit-request condition in the live callback. Leave transaction ownership
+to the package.
 
 Account Admission owns approval. After approval commits, a fresh Kit transaction
-rechecks the verified applicant's live approved non-operator record, company
-and admission policy. Grant exactly the member role through
+rechecks the verified applicant's live approved non-operator record, the sole
+installation company and admission policy. Refuse ambiguous discovery on retry.
+Grant exactly the member role through
 `memberships.grant({ scopeId, userId, role: 'member', trx })`, create the
 default profile and advance the revision together. The membership hook records the grant.
 Return an existing active membership unchanged. Never restore a suspended or
@@ -209,7 +299,10 @@ simultaneous sign-in and retry.
   the verified account ID. Resolve the effective user's active membership
   in the requested company within `trx`. Recheck permissions and project
   access on each operation.
-- For deduplicated writes, `authorizeAccess` checks current receipt visibility.
+- For deduplicated writes, retain the package’s `{ result, replayed }`
+  through commit so only fresh changes publish events. `authorizeAccess`
+  checks current receipt visibility. A replay-only attempt on the fresh
+  branch refuses and rolls back before spending proof as in 01 and 04.
   A former owner may now be an admin after a transfer. Keep the receipt
   bounded to IDs and versions. Reproject the current permitted member data
   for the response and refresh bootstrap after a transfer. Fresh execution
@@ -233,15 +326,16 @@ sessions. A single sign-out leaves the other sessions in their current mode.
   The effective identity never inherits admin rights from the operator.
 - Use raw `web` plus the Account Kit blocker for host account and setup
   routes, including session management, credential changes, invitation
-  acceptance and all `C/invitations` reads and writes. These invitation
-  routes still check current company membership and issuer permission.
+  acceptance and all `/companies/:companyId/invitations` reads and writes. These invitation
+  routes still check current company membership and issuer permission and
+  refuse management while viewing.
   For signed-in unsafe raw routes explicitly compare `X-Masquerade-Context` with the control
   service’s `status(ctx).contextToken`. Neither the blocker nor effective
   route middleware supplies this freshness check on raw routes.
 - Raw bootstrap, control and sign-out bypass the account blocker. Pass the
   observed header as `expectedContext` to both `start` and `stop`.
   Start requires current company permission and `access: 'view'`. Stop
-  needs the real sign-in, origin, CSRF and current context only. Keep it
+  needs the real sign-in, allowed origin and current context. Keep it
   available without company or target access. Return fresh raw status on
   bootstrap and require a new explicit stop after a context mismatch.
   Raw status may project an expired active row as idle with its existing
@@ -298,6 +392,34 @@ or to `MembershipLostException` on tracking routes. Propagate unexpected
 failures. The middleware is an early refusal. Every handler still checks live
 membership and resource access in its transaction. Derive company scope from
 the authorised route, never from a body field.
+
+**Credential routes and origin protection.** Preserve the TimeLens lifecycle
+routes and POST methods in 04 §4. Adapt `app/validators/request_rules.ts`
+and pass `requestData(request, request.body())` to credential validators.
+Reject reserved body fields and tokens supplied in query strings. Apply
+Origin Guard after CORS as the CSRF protection for unsafe
+requests. Follow 01 for exact origin and fetch-metadata handling. Keep session
+cookies HTTP-only and enforce each route’s authentication and authorisation checks.
+
+Keep raw `web` invitation management under the Account Kit blocker. Test list,
+create, resend and revoke with an authorised administrator and one viewing as a member,
+including live permission and session changes. Test public link acceptance
+independently, including expired and consumed tokens and
+cross-origin refusals.
+
+**Company events.** Adapt the process-singleton events service and provider.
+Cap streams at 10 per real user and 256 globally. First return 204 at the
+per-user limit, leaving existing streams intact. Otherwise return
+`503 E_SERVICE_UNAVAILABLE` at the global limit. Subscribe before reading the initial revision and buffer
+intervening revisions. Coalesce pending revisions to the highest observed,
+serialise checks and recheck closure after each await. Recheck live authorisation for each event and the
+25-second revision heartbeat before writing. Suppress stale duplicate change
+notifications. Heartbeats may repeat the current revision. Use a 75-second idle timeout on
+established streams with a longer proxy timeout. Keep a 20-minute
+maximum lifetime and 64 KiB write-buffer limit. Clean up subscriptions, timers and streams on
+disconnect, failed authorisation, buffer overflow and shutdown. Close affected
+streams on sign-out, suspension and viewing-mode changes. Test caps, cleanup,
+initial subscription races and permission revocation during a live stream.
 
 ---
 

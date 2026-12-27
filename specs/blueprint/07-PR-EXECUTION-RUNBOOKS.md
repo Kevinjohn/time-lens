@@ -4,8 +4,8 @@ The first five changes end with a colleague recording time on a real project. Ad
 
 ## How to execute a change
 
-- Start from the agreed base with the Node and pnpm pins in [01](./01-MONOREPO-AND-OSS-PACKAGES.md) and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`. Use a focused branch, for example `feat/pr-0-5-day-entries`. Keep the worktree and unrelated changes intact.
-- Read [00](./00-INDEX-AND-RULES.md) and the owning references. Pair 04 with 11 for every route, 05 with 08 for UI and 06 with each change’s evidence. Consult the CapacityLens source inventory in 09 §1 when porting. Verify package use against 10.
+- Start from the agreed base with the Node baseline and pnpm pin in [01](./01-MONOREPO-AND-OSS-PACKAGES.md) and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`. Use a focused branch, for example `feat/pr-0-5-day-entries`. Keep the worktree and unrelated changes intact.
+- Read [00](./00-INDEX-AND-RULES.md) and the owning references. Pair 04 with 11 for every route, 05 with 08 for UI and 06 with each change’s evidence. Follow the [COE execution order](../LENS-COE-PLAN.md#execution-order) and consult the CapacityLens source inventory in 09 §1 when porting. Verify package use against 10.
 - Run `pnpm install` and review the lockfile when dependencies change. Verify reproducibility with `pnpm install --frozen-lockfile` in a clean checkout. Use the available checks below and the relevant consumer tests. Treat missing required suites and skipped journeys as missing evidence.
 - Use signed-off commits, a reviewed pull request and the tested commit ID. Report unresolved risks and any discrepancy with the target. Obtain explicit consent before merging. Do not tag or publish a milestone as part of implementation.
 
@@ -13,8 +13,8 @@ The first five changes end with a colleague recording time on a real project. Ad
 
 | From | Checks to activate and retain |
 | --- | --- |
-| 0.1 | `pnpm run policy:terminology`, `pnpm run policy:conventions`, `pnpm run policy:dco:test`, `pnpm run format:check`, `pnpm run lint`, `pnpm run typecheck`, `node --test packages/tooling/*.test.mjs`, `pnpm --filter @timelens/shared build` and `pnpm --filter @timelens/shared test`. Build shared exports before checking consumers. |
-| 0.2 | Run `pnpm --dir apps/backend codegen`, then `pnpm --dir apps/backend typecheck:client`, `pnpm --dir apps/backend test` and `pnpm --dir apps/backend build`. Keep the registry generation and consumer checks on route changes. Add `pnpm run check:deps` and SQLite CI. |
+| 0.1 | `pnpm run policy:terminology`, `pnpm run policy:conventions`, `pnpm run policy:dco:test`, `pnpm run format:check`, `pnpm run lint`, `pnpm run typecheck`, `node --test packages/tooling/*.test.mjs`, `pnpm run paraglide:compile`, `pnpm --filter @timelens/shared build` and `pnpm --filter @timelens/shared test`. Compile i18n before shared and build both before checking consumers. |
+| 0.2 | Migrate a disposable database, run `pnpm --dir apps/backend exec node ace schema:generate` and check the committed schema matches. Run `pnpm --dir apps/backend codegen`, then `pnpm --dir apps/backend typecheck:client`, `pnpm --dir apps/backend test` and `pnpm --dir apps/backend build`. Keep the registry generation and consumer checks on route changes. Add `pnpm run check:deps` and SQLite CI. |
 | 0.3 | `pnpm run build` from a clean checkout includes translated frontend, registry checks, production asset sync, server build and bundle budgets. Run frontend tests, `pnpm run check:ui`, `pnpm run check:push` and the applicable static and app gates after generation. |
 | 0.5 | Add `pnpm run e2e:journey --list` and real Chromium journeys on isolated storage. Extend the expected list with each feature. |
 | 1.3 | Add `pnpm run docs:build` and navigation checks. Keep `pnpm run gate:static` and `pnpm run gate` aligned with the active workspaces. |
@@ -26,19 +26,19 @@ The first five changes end with a colleague recording time on a real project. Ad
 
 ### PR 0.1 — Workspace, checks and shared essentials
 
-- Establish licensing, README, Node pin, workspace, root and shared manifests, TypeScript, Turbo, formatting, lint and the tooling helpers. Copy the two marked seeds from 00. Start with empty departures and `scripts/maintenance/dco-ratifications.json` containing `{}`. Start the applicable validation, static analysis and DCO range checks.
-- Build the shared role and permission helpers and date conventions in 02. Add other pure calculations with their first consumers. Verify the convention checker, a rejected compound and a missing sign-off on isolated fixtures. Do not create a shared HTTP interface library.
+- Establish licensing, README, Node pin, workspace, root, tooling, i18n and shared manifests, TypeScript, Turbo, formatting, lint and the tooling helpers. Copy the two marked seeds from 00. Start with an empty list of checker exceptions and `scripts/maintenance/dco-ratifications.json` containing `{}`. Start the applicable validation, static analysis and DCO range checks.
+- Create the English catalogue with the first loading and no-script messages. Check typed message and locale exports. Derive the supported company language from the generated runtime. Build the shared role and permission helpers and date conventions in 02. Add other pure calculations with their first consumers. Verify the convention checker, a rejected compound and a missing sign-off on isolated fixtures. Do not create a shared HTTP interface library.
 
 ### PR 0.2 — Trusted setup, sign-in and invitation API
 
-- Use 01, 03, 04 §4 and 09 §2. Add the backend, boot entries, providers and package migrations, `001–027` inclusive. Verify the eleven locked artefacts, one Account Kit copy, SQLite version, backup path and upgrade command. Activate the scoped TST-15 entry and tracked test environment. Check public readiness without creating a session and fail-closed production boot.
-- Deliver operator bootstrap, the guarded no-mail reset command, the first-company transaction with five common tasks, real sessions, CSRF, account gates, scoped membership, invitations, audit recording and revision writes. Keep public applications disabled until 1.4.
-- Exercise competing operators, interrupted and repeated setup, no-mail links, revoked inviter authority, rollback, scoped foreign keys and package session revocation. Test an upgrade and separate restore target. Run available functional tests through HTTP.
+- Use 01, 03, 04 §4 and 09 §2. Add the backend, boot entries, providers and package migrations, `001–027` inclusive. Verify the eleven locked artefacts, bundled SQLite version and backup path. Check the resolved dependency graph and boot the installed providers with the composed models in 03. Confirm one runtime instance each of Account Kit, Lucid and Lucid Soft Delete. Enable generated schemas, strict columns and company-scoped models. Port the HTTP server wiring and migration checks from 09. Activate the scoped TST-15 entry and tracked test environment. Check public readiness without creating a session and fail-closed production boot.
+- Deliver operator bootstrap, the guarded no-mail reset command, the first-company transaction through `InstallationCompanyService` with five common tasks, real sessions, Origin Guard, account gates, scoped membership, invitations, audit recording and revision writes. Keep public applications disabled until 1.4.
+- Exercise competing operators, interrupted and repeated setup, no-mail links, revoked inviter authority, rollback, scoped foreign keys and package session revocation. Use two companies below the installation boundary to verify scoped and unscoped queries. Test `app:upgrade` on fresh and older files, startup refusal on pending migrations and a separate restore target. Exercise actual HTTP requests, including request IDs, body-only credentials, origin refusals and stateless readiness.
 
 ### PR 0.3 — Shell, account and invitation UI
 
-- Build the SPA, generated API access, English messages, theme, primitive registry, navigation and identity reset. Deliver the operator link, sign-in, setup, account recovery and invitation screens. Hide unimplemented destinations. Start the full-stack launcher, build and UI checks from 01 and 09.
-- Check keyboard and narrow layouts, link cleanup, re-entry after interrupted setup, identity changes during requests and the production backend serving built assets. Prove a locally modified primitive fails its check.
+- Build the SPA, generated API access, browser and server rendering of the shared English messages, theme, primitive registry, navigation and identity reset. Deliver the operator link, sign-in, setup, account recovery and invitation screens. Hide unimplemented destinations. Start the full-stack launcher, build and UI checks from 01 and 09.
+- Check keyboard and narrow layouts, link cleanup, re-entry after interrupted setup, identity changes during requests and the production backend serving built assets. Check the shared shell breakpoints and theme defaults, record initial JS and CSS sizes and verify the entry limits. Prove a locally modified primitive fails its check.
 
 ### PR 0.4 — Create a real project
 
@@ -47,8 +47,8 @@ The first five changes end with a colleague recording time on a real project. Ad
 
 ### PR 0.5 — Day entries and recovery
 
-- Add `032–033` for weeks and entries. Implement the Day editor, manual duration parsing, rates and snapshots, history latch, versioned edit, delete, Undo and Deleted entries. Support paired creation receipts. Omit timers and billing actions until their owning PRs. Keep the existing schema free of batch references until 3.2.
-- Introduce the isolated browser server, Chromium config and first journey files. Starting from a fresh database, accept the operator link, create a company and project, invite a colleague, accept in a second context and log `1:30`. Reload and verify 90 confirmed minutes. Edit, delete and restore the row. Check denied access and a lost acknowledgement with `idempotency_concurrency.spec.ts`.
+- Add `032–033` for weeks and entries. Implement the Day editor, manual duration parsing, rates and snapshots, history latch, versioned edit, delete, Undo and Deleted entries. Use Request Deduplication for creation and enable its connection check, maintenance provider and receipt tests in 01 and 06. Omit timers and billing actions until their owning PRs. Keep the existing schema free of batch references until 3.2.
+- Introduce the isolated browser server, Chromium config and first journey files. Starting from a fresh database, accept the operator link, create a company and an `all_members` project with an active task, invite a colleague, accept in a second context and log `1:30`. Verify an unassigned `assigned_only` project is unavailable. Reload and verify 90 confirmed minutes. Edit, delete and restore the row. Check a lost acknowledgement and a marked retry in the browser as well as `idempotency_concurrency.spec.ts`. Exercise missing keys and a retry after deletion. Verify the launcher leaves an unrelated database intact.
 
 ## Milestone 1 — Tracking and team access · 0.1.0-alpha.2
 
@@ -60,12 +60,12 @@ The first five changes end with a colleague recording time on a real project. Ad
 ### PR 1.2 — Week Grid and cross-tab refresh
 
 - Deliver the grid, shortcuts, multi-entry popovers, copied blank rows, cell drafts and confirmed totals. Add authenticated revision events, connection cleanup, focus and fallback refetch as in 04–05.
-- Exercise Sunday start, duplicate submission, distinct zero inputs, sibling success and failure, multiple Undos, identity switch and reconnect. Verify real cross-tab timer and entry updates. A change to another person’s time must leave a pending draft intact.
+- Exercise Sunday start, duplicate submission, distinct zero inputs, sibling success and failure, multiple Undos, identity switch and reconnect. Verify real cross-tab timer and entry updates through a local instance of the supported proxy. Test the installed proxy configuration in 4.2. A change to another person’s time must leave a pending draft intact.
 
 ### PR 1.3 — Tracking demo and documentation foundation
 
 - Add `demo:prepare`, `demo:seed` and the isolated `pnpm run dev:demo` launcher. Use the tracking subset of 06 §4, with no future approval or billing history. Verify arithmetic, repeatability, the advancing clock and refusal of operator storage.
-- Add the Starlight scaffold and introduction, docs build and navigation contracts. Enable the docs CI checks. PR builds cannot deploy.
+- Add the Starlight scaffold under `specs/docs`, its root dependencies and scripts, an introduction, screenshot zoom and navigation checks. Enable the docs CI checks. PR builds cannot deploy.
 
 ### PR 1.4 — Account administration and support
 
@@ -113,11 +113,11 @@ Implement sections 1, 3 and 4 of 12 and the corresponding Team and Settings scre
 
 ### PR 4.1 — Browser and accessibility matrix
 
-Expand the existing journeys into the three-engine suite and Axe checks in 06. Add the remaining presets, tests and workflow. Compare `pnpm run e2e:journey --list` and `pnpm run e2e --list --grep @journey` with actual execution. Check keyboard, responsive and recovery paths manually.
+Expand the existing journeys into the three-engine suite and Axe checks in 06. Add the remaining presets, tests, workflow and optional Chromium coverage report in 09. Compare `pnpm run e2e:journey --list` and `pnpm run e2e --list --grep @journey` with actual execution. Check keyboard, responsive and recovery paths manually.
 
 ### PR 4.2 — Native Linux archives
 
-Add packaging, archive builder, service and reverse proxy examples, release tests and a non-publishing manual workflow. Validate extracted archives on both architectures without a checkout. Rehearse setup, upgrade, backup, recovery, permissions, shutdown, restart and checksums as in 06.
+Add packaging, archive builder, service and reverse proxy examples, release tests and a non-publishing manual workflow. Use the native staging and link checks in 06. Validate extracted archives on both architectures without a checkout and verify loopback binding behind the supplied proxy. Rehearse setup, upgrade, backup, recovery, permissions, shutdown, restart and checksums as in 06.
 
 ### PR 4.3 — Operator and product documentation
 

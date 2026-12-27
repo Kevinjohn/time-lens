@@ -1,6 +1,6 @@
 # 01 — Monorepo, Tooling & Exact `oss-adonisjs-*` Configuration Blueprint
 
-Use the manifests and code below as the final configuration. Activate scripts and files at the phases specified in 07. Preserve provider and middleware order, package versions, and config keys. The port manifest in 09 identifies the required supporting files.
+Use the manifests and code below as the final configuration. Activate scripts and files at the phases specified in 07. Preserve provider and middleware order, package versions, and config keys. Use 09 to locate reference implementations and the [Lens COE plan](../LENS-COE-PLAN.md) to decide what to adapt, share or keep local.
 
 ---
 
@@ -8,15 +8,16 @@ Use the manifests and code below as the final configuration. Activate scripts an
 
 ### 1.1 `.nvmrc`
 ```text
-24.11.1
+24
 ```
+
+Use the CapacityLens Node 24 development and CI line, with `>=24.11.1` enforced at install and native entry points. Resolve the release patch once for both architectures and record the actual version in each archive. Use the root `packageManager` pin throughout.
 
 ### 1.2 `pnpm-workspace.yaml`
 ```yaml
 packages:
   - apps/*
   - packages/*
-  - specs/docs
 
 engineStrict: true
 injectWorkspacePackages: true
@@ -25,24 +26,34 @@ syncInjectedDepsAfterScripts:
 autoInstallPeers: false
 resolvePeersFromWorkspaceRoot: false
 dedupePeerDependents: false
+overrides:
+  test-exclude>glob: ^15.0.0
+  test-exclude>minimatch: ^11.0.8
+  astro>svgo: '-'
 allowBuilds:
   '@swc/core': true
   better-sqlite3: true
   esbuild: true
   simple-git-hooks: false
+  tree-sitter-bash: false
 minimumReleaseAgeExclude:
   - '@kevinjohn/*'
 ```
 
-The allowlist enables the native SQLite and build tool lifecycle scripts with pnpm 11.
-The release-age exception covers the pinned GitHub release assets. The
-CapacityLens lockfile records tarballs and integrity values for the nine shared packages. Verify the Audit Log and Lucid Soft Delete artefacts independently.
-The release tags in the sibling package repositories define the peer contracts,
-including Account Kit 0.17.6 for Access Control, Admission, password confirmation
-and Masquerade. Verify all 11 resolved versions and peer compatibility in the
-new lockfile before freezing it. Commit the generated
-`pnpm-lock.yaml` and use `pnpm install --frozen-lockfile` in CI. The docs workspace owns
-its Astro dependencies and scripts. SQLite is the sole database for development, tests and production. Run one application process against the database.
+Use the [CapacityLens lockfile](https://github.com/Kevinjohn/capacitylens/blob/1848256fff9e7885d0ca5f4e277fc465d8cdfe06/pnpm-lock.yaml) and all six manifests at the revision in 09 as the starting dependency profile. Match each workspace’s direct runtime and development dependencies, including the workspace links under `@timelens`. Preserve TimeLens’s own version, scripts and exports. The two additional backend dependencies are Audit Log and Lucid Soft Delete.
+
+On each workspace’s first install, compare direct resolutions against the corresponding CapacityLens lockfile importer. Keep the nine shared release URLs and integrity values together. Verify the two additional assets against the published digests in 10. Check the peers of all eleven packages, including the Account Kit 0.18.0 peer shared by Access Control, Admission, password confirmation and Masquerade. Review differences from the reference graph before committing TimeLens’s generated `pnpm-lock.yaml`. Use `pnpm install --frozen-lockfile` in CI. Revisit the manifests, lockfile, release URLs and consumer tests together on upgrades.
+
+Use `@types/node` `~26.6.2` in the backend and `^24.19.2` in the root, frontend and shared package, as in CapacityLens. Keep the Node 24 runtime floor and exercise the backend on it. Newer declarations alone cannot establish runtime compatibility.
+
+The allowlist enables the native SQLite and build tool lifecycle scripts with pnpm 11. The release-age exception covers the pinned GitHub release assets.
+Check the actual graph on every dependency change. The two `test-exclude` overrides
+travel together for compatible glob and minimatch versions. Apply the Astro exclusion
+when docs land in 1.3, where the optional SVG optimiser is unused. Verify the affected
+dependency paths and tests before carrying or retiring these overrides.
+
+The root owns Astro and Starlight for `specs/docs`. SQLite is the sole database for
+development, tests and production. Run one application process against the database.
 
 ### 1.3 `turbo.json`
 ```json
@@ -137,22 +148,15 @@ its Astro dependencies and scripts. SQLite is the sole database for development,
   "engines": {
     "node": ">=24.11.1"
   },
-  "devEngines": {
-    "runtime": {
-      "name": "node",
-      "version": "^24.11.1",
-      "onFail": "download"
-    }
-  },
-  "packageManager": "pnpm@11.29.1",
+  "packageManager": "pnpm@11.23.0",
   "scripts": {
     "prepare": "simple-git-hooks",
-    "paraglide:compile": "pnpm --dir apps/frontend paraglide:compile",
+    "paraglide:compile": "pnpm --filter @timelens/i18n build",
     "dev": "node scripts/dev/with-lane.mjs node scripts/dev/dev-fullstack.mjs",
     "dev:web": "node scripts/dev/with-lane.mjs pnpm --dir apps/frontend dev",
     "dev:demo": "node scripts/dev/with-lane.mjs node scripts/dev/dev-demo.mjs",
     "lanes": "node scripts/dev/lanes.mjs",
-    "build": "pnpm --filter @timelens/shared build && pnpm --dir apps/backend codegen && pnpm --dir apps/backend typecheck:client && pnpm --dir apps/frontend build && node scripts/build/sync-adonisjs-public.mjs && pnpm --dir apps/backend build && pnpm run check:bundle",
+    "build": "pnpm --filter @timelens/i18n build && pnpm --filter @timelens/shared build && pnpm --dir apps/backend codegen && pnpm --dir apps/backend typecheck:client && pnpm --dir apps/frontend build && node scripts/build/sync-adonisjs-public.mjs && pnpm --dir apps/backend build && pnpm run check:bundle",
     "check:bundle": "node scripts/build/check-bundle-budget.mjs",
     "check:ui": "node scripts/maintenance/check-ui-primitives.mjs",
     "ui:registry": "node scripts/maintenance/ui-registry.mjs",
@@ -162,7 +166,7 @@ its Astro dependencies and scripts. SQLite is the sole database for development,
     "packaging:release:test": "node --test packaging/release/release-files.test.mjs scripts/release/build-release-archive.test.mjs",
     "check:push": "pnpm run check:ui && pnpm run policy:terminology && pnpm run policy:conventions && pnpm run format:check && pnpm run typecheck && pnpm run lint",
     "check:changed": "node scripts/dev/with-lane.mjs node scripts/ci/check-changed.mjs",
-    "lint": "turbo lint && eslint --config eslint.config.js scripts e2e packages/tooling packages/shared/src packages/shared/tests --max-warnings 0 apps/backend/scripts/e2e_server.mjs",
+    "lint": "turbo lint && eslint --config eslint.config.js scripts e2e packages/tooling packages/shared/src packages/shared/tests --max-warnings 0 specs/docs/astro.config.mts specs/docs/src apps/backend/scripts/e2e_server.mjs",
     "lint:staged": "pnpm run paraglide:compile && lint-staged",
     "typecheck": "turbo typecheck && tsc -p e2e/tsconfig.json --noEmit",
     "format": "prettier --write .",
@@ -172,8 +176,8 @@ its Astro dependencies and scripts. SQLite is the sole database for development,
     "e2e:journey": "node scripts/dev/with-lane.mjs playwright test -c e2e/playwright.config.ts --project chromium --grep @journey",
     "e2e:webkit": "node scripts/dev/with-lane.mjs node scripts/e2e/run-preset.mjs webkit",
     "e2e:firefox": "node scripts/dev/with-lane.mjs node scripts/e2e/run-preset.mjs firefox",
-    "docs:dev": "node scripts/dev/with-lane.mjs pnpm --dir specs/docs dev",
-    "docs:build": "pnpm --dir specs/docs build && node scripts/docs/check-docs-navigation.mjs",
+    "docs:dev": "ASTRO_TELEMETRY_DISABLED=1 ASTRO_DEV_BACKGROUND=0 node scripts/dev/with-lane.mjs astro dev --root specs/docs",
+    "docs:build": "ASTRO_TELEMETRY_DISABLED=1 astro build --root specs/docs && node scripts/docs/check-docs-navigation.mjs",
     "docs:stories": "node scripts/docs/generate-story-tables.mjs",
     "docs:stories:check": "node scripts/docs/generate-story-tables.mjs --check",
     "check:deps": "pnpm audit --prod --audit-level high",
@@ -193,6 +197,8 @@ its Astro dependencies and scripts. SQLite is the sole database for development,
   },
   "devDependencies": {
     "@adonisjs/prettier-config": "^1.5.0",
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/starlight": "^0.43.4",
     "@axe-core/playwright": "^4.14.0",
     "@eslint/js": "^10.0.1",
     "@kevinjohn/adonisjs-code-conventions": "github:Kevinjohn/oss-adonisjs-code-conventions#a86780b2d60e16f902fb3891c608e07de869cb39",
@@ -200,16 +206,19 @@ its Astro dependencies and scripts. SQLite is the sole database for development,
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "eslint": "^10.17.0",
+    "astro": "^7.5.3",
+    "eslint": "~10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "eslint-plugin-unicorn": "64.0.0",
     "globals": "~17.13.0",
     "jsdom": "^29.1.1",
     "lint-staged": "^17.6.0",
+    "monocart-coverage-reports": "3.3.1",
     "playwright-core": "^1.64.1",
-    "prettier": "^3.10.3",
+    "prettier": "^3.9.10",
     "simple-git-hooks": "^2.14.0",
+    "starlight-image-zoom": "^0.16.3",
     "turbo": "^2.11.10",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.74.0",
@@ -227,15 +236,16 @@ command targeting the files and directories already present, and typecheck the r
 `tsconfig.json` with `tsc --noEmit`. Add the backend, shared, frontend and E2E targets
 when their files land. Install hooks only when their referenced scripts exist. Enable
 `check:push` and the full gate only once their dependencies are present. Define each
-workspace's package scripts and tsconfig before invoking it. PR 0.1 establishes the
-shared build and exported domain contracts used by the backend. PR 0.2 adds
+workspace’s package scripts and applicable tsconfig before invoking it. PR 0.1
+builds `@timelens/i18n` before `@timelens/shared` and checks both packages’
+exports from a clean installation. PR 0.2 adds
 backend code generation and client type checking before frontend checks land.
 
 The frontend Vite config sets `root` to `apps/frontend` and `build.outDir` to
 `../../dist`. Build from the repository root using the script above. The sync script
 copies root `dist/` to `apps/backend/public/`. Adonis copies `public/**` into its
 production build through `metaFiles`. The bundle checker reads root `dist/index.html`,
-measures the entry JavaScript and all initial linked CSS, and enforces the budgets in 06.
+enforces the entry JavaScript limits in 06 and reports the measured initial JS and CSS totals.
 The native release contains the built backend and its production dependencies.
 
 Enable Turbo tasks for a named workspace only once that workspace exists. Keep lane variables in the test environment and never cache test runs. The backend link alone does not establish a Turbo dependency. Require the registry and client type check before frontend tasks. Use an explicit development demo start instant and advance by elapsed time as in 06. Fixed values in tests may be stepped manually.
@@ -297,35 +307,36 @@ valid HTTPS public origin when exercising production posture.
   "dependencies": {
     "@adonisjs/auth": "10.1.0",
     "@adonisjs/bouncer": "4.0.1",
-    "@adonisjs/core": "^7.7.2",
+    "@adonisjs/core": "7.6.0",
     "@adonisjs/cors": "3.0.0",
     "@adonisjs/limiter": "3.0.1",
-    "@adonisjs/lucid": "^22.5.1",
+    "@adonisjs/lucid": "22.4.2",
     "@adonisjs/mail": "10.4.1",
     "@adonisjs/session": "8.3.0",
     "@adonisjs/shield": "9.0.0",
     "@adonisjs/static": "2.0.1",
-    "@kevinjohn/adonisjs-access-control": "https://github.com/Kevinjohn/oss-adonisjs-access-control/releases/download/v0.10.6/kevinjohn-adonisjs-access-control-0.10.6.tgz",
-    "@kevinjohn/adonisjs-account-admission": "https://github.com/Kevinjohn/oss-adonisjs-account-admission/releases/download/v0.10.6/kevinjohn-adonisjs-account-admission-0.10.6.tgz",
-    "@kevinjohn/adonisjs-account-kit": "https://github.com/Kevinjohn/oss-adonisjs-account-kit/releases/download/v0.17.6/kevinjohn-adonisjs-account-kit-0.17.6.tgz",
-    "@kevinjohn/adonisjs-audit-log": "https://github.com/Kevinjohn/oss-adonisjs-audit-log/releases/download/v0.2.4/kevinjohn-adonisjs-audit-log-0.2.4.tgz",
-    "@kevinjohn/adonisjs-confirm-action-with-password": "https://github.com/Kevinjohn/oss-adonisjs-confirm-action-with-password/releases/download/v0.13.3/kevinjohn-adonisjs-confirm-action-with-password-0.13.3.tgz",
+    "@kevinjohn/adonisjs-access-control": "https://github.com/Kevinjohn/oss-adonisjs-access-control/releases/download/v0.11.0/kevinjohn-adonisjs-access-control-0.11.0.tgz",
+    "@kevinjohn/adonisjs-account-admission": "https://github.com/Kevinjohn/oss-adonisjs-account-admission/releases/download/v0.11.0/kevinjohn-adonisjs-account-admission-0.11.0.tgz",
+    "@kevinjohn/adonisjs-account-kit": "https://github.com/Kevinjohn/oss-adonisjs-account-kit/releases/download/v0.18.0/kevinjohn-adonisjs-account-kit-0.18.0.tgz",
+    "@kevinjohn/adonisjs-audit-log": "https://github.com/Kevinjohn/oss-adonisjs-audit-log/releases/download/v0.2.5/kevinjohn-adonisjs-audit-log-0.2.5.tgz",
+    "@kevinjohn/adonisjs-confirm-action-with-password": "https://github.com/Kevinjohn/oss-adonisjs-confirm-action-with-password/releases/download/v0.13.4/kevinjohn-adonisjs-confirm-action-with-password-0.13.4.tgz",
     "@kevinjohn/adonisjs-lucid-checked-columns": "https://github.com/Kevinjohn/oss-adonisjs-lucid-checked-columns/releases/download/v0.7.6/kevinjohn-adonisjs-lucid-checked-columns-0.7.6.tgz",
     "@kevinjohn/adonisjs-lucid-soft-delete": "https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.9.6/kevinjohn-adonisjs-lucid-soft-delete-0.9.6.tgz",
-    "@kevinjohn/adonisjs-masquerade": "https://github.com/Kevinjohn/oss-adonisjs-masquerade/releases/download/v0.13.6/kevinjohn-adonisjs-masquerade-0.13.6.tgz",
+    "@kevinjohn/adonisjs-masquerade": "https://github.com/Kevinjohn/oss-adonisjs-masquerade/releases/download/v0.13.7/kevinjohn-adonisjs-masquerade-0.13.7.tgz",
     "@kevinjohn/adonisjs-origin-guard": "https://github.com/Kevinjohn/oss-adonisjs-origin-guard/releases/download/v0.8.4/kevinjohn-adonisjs-origin-guard-0.8.4.tgz",
     "@kevinjohn/adonisjs-request-deduplication": "https://github.com/Kevinjohn/oss-adonisjs-duplicate-request-guard/releases/download/v0.11.3/kevinjohn-adonisjs-request-deduplication-0.11.3.tgz",
     "@kevinjohn/adonisjs-sqlite-backup": "https://github.com/Kevinjohn/oss-adonisjs-sqlite-backup/releases/download/v0.11.4/kevinjohn-adonisjs-sqlite-backup-0.11.4.tgz",
+    "@timelens/i18n": "workspace:*",
     "@timelens/shared": "workspace:*",
     "@tuyau/core": "1.3.0",
     "@vinejs/vine": "4.4.0",
-    "better-sqlite3": "^13.2.0",
+    "better-sqlite3": "13.0.3",
     "luxon": "^3.7.2",
     "proxy-addr": "^2.0.7",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
-    "@adonisjs/assembler": "^8.6.2",
+    "@adonisjs/assembler": "^8.6.0",
     "@adonisjs/bodyparser": "11.0.5",
     "@adonisjs/eslint-config": "^3.1.0",
     "@adonisjs/logger": "7.1.1",
@@ -338,13 +349,13 @@ valid HTTPS public origin when exercising production posture.
     "@poppinss/ts-exec": "^1.5.2",
     "@timelens/tooling": "workspace:*",
     "@types/luxon": "^3.7.6",
-    "@types/node": "^24.19.2",
+    "@types/node": "~26.6.2",
     "@types/proxy-addr": "^2.0.3",
     "c8": "^12.0.0",
-    "eslint": "^10.17.0",
+    "eslint": "~10.16.0",
     "hot-hook": "^1.0.0",
     "pino-pretty": "^13.2.0",
-    "prettier": "^3.10.3",
+    "prettier": "^3.9.10",
     "typescript": "5.9.3",
     "youch": "^4.1.1"
   }
@@ -363,6 +374,7 @@ valid HTTPS public origin when exercising production posture.
     "@tanstack/query-core": "5.105.0",
     "@tanstack/react-query": "5.105.0",
     "@timelens/backend": "link:../backend",
+    "@timelens/i18n": "workspace:*",
     "@timelens/shared": "workspace:*",
     "@tuyau/core": "1.3.0",
     "@tuyau/react-query": "1.1.1",
@@ -377,7 +389,7 @@ valid HTTPS public origin when exercising production posture.
     "zustand": "^5.0.16"
   },
   "scripts": {
-    "paraglide:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --output-structure locale-modules",
+    "paraglide:compile": "pnpm --filter @timelens/i18n build",
     "dev": "pnpm run paraglide:compile && vite",
     "build": "pnpm run paraglide:compile && tsc -b tsconfig.build.json && vite build",
     "test": "pnpm run paraglide:compile && vitest run",
@@ -387,8 +399,6 @@ valid HTTPS public origin when exercising production posture.
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^2.29.3",
-    "@inlang/plugin-m-function-matcher": "2.4.3",
-    "@inlang/plugin-message-format": "4.5.6",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "~6.9.1",
@@ -410,7 +420,7 @@ valid HTTPS public origin when exercising production posture.
 
 ### 1.7 `conventions.config.json` & `terminology.config.json`
 
-`conventions.config.json` at PR 0.1. Leave `entries` empty until the backend exists. At PR 0.2 set it to `[{"entry":1,"item":"TST-15","path":"apps/backend/.env.test"}]`, referencing decision 1 under the framework departures heading in 00. Commit a test-only `apps/backend/.env.test` containing `SESSION_DRIVER=database`, exempt that file from the environment ignore pattern and keep credentials out of it. Use the same database-backed session configuration in every environment. Reject other session drivers.
+`conventions.config.json` at PR 0.1. Leave `entries` empty until the backend exists. At PR 0.2 set it to `[{"entry":9,"item":"TST-15","path":"apps/backend/.env.test"}]`, referencing decision 9 under the framework departures heading in 00. Commit a test-only `apps/backend/.env.test` containing `SESSION_DRIVER=database`, exempt that file from the environment ignore pattern and keep credentials out of it. Use the same database-backed session configuration in every environment. Reject other session drivers.
 
 ```json
 {
@@ -441,6 +451,77 @@ valid HTTPS public origin when exercising production posture.
   ]
 }
 ```
+
+### 1.8 Workspace packages
+
+`packages/i18n/package.json`
+
+```json
+{
+  "name": "@timelens/i18n",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.1"
+  },
+  "exports": {
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "default": "./dist/messages.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "paraglide-js compile --project ./project.inlang --outdir ./dist --strategy globalVariable baseLocale --output-structure locale-modules --emit-ts-declarations --no-emit-git-ignore --no-emit-prettier-ignore --no-emit-readme"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "^2.29.3",
+    "@inlang/plugin-m-function-matcher": "2.4.3",
+    "@inlang/plugin-message-format": "4.5.6",
+    "typescript": "5.9.3"
+  }
+}
+```
+
+Keep the English catalogue in `packages/i18n/messages/en.json` and the Inlang project in `packages/i18n/project.inlang`. Use the local plugins from this workspace. Ignore generated `packages/i18n/dist/` in Git, formatting and lint checks. Ship the compiled exports. The frontend keeps the Paraglide Vite plugin. The backend imports messages for the initial HTML, and shared reads `baseLocale` and `locales` from the runtime for the company language contract. The beta ships only `en`.
+
+`packages/shared/package.json` uses the following fields. Add the common TimeLens version and licence and export the domain modules as their consumers land. Use source paths for development and types and compiled `dist/` paths for production.
+
+```json
+{
+  "name": "@timelens/shared",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.1"
+  },
+  "dependencies": {
+    "@timelens/i18n": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@vitest/coverage-v8": "^4.1.12",
+    "fast-check": "^4.10.2",
+    "vite": "^8.3.8",
+    "vitest": "^4.1.12"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json"
+  }
+}
+```
+
+`packages/tooling/package.json` is the private ESM workspace `@timelens/tooling`. It has no runtime or development dependencies. Use the typed exports and activation order in 09.
 
 ---
 
@@ -587,6 +668,23 @@ export const middleware = router.named({
   Run the Account Kit `account_transaction_lock` migration and preserve its
   singleton row. Package transactions acquire this writer lock before product
   work and retry eligible SQLite busy failures.
+- Use `useNullAsDefault: true` and `migrations: { naturalSort: true, paths: ['database/migrations'], disableRollbacksInProduction: true }`.
+  Set `schemaGeneration: { enabled: true, rulesPaths: ['./database/schema_rules.js'] }`.
+  Generate and commit the Lucid schema as specified in 03. Keep schema generation
+  separate from the Tuyau registry and the installed upgrade command.
+- At production web startup verify the shipped migration names against
+  `adonis_schema` before serving traffic. Refuse an empty database, missing
+  migration records or a build with no migrations. Keep the result for
+  `/health/ready` alongside the live connectivity check. Return no paths or
+  schema details. Skip the boot check for codegen warmup. Test setup migrates
+  disposable databases before exercising this check.
+- With the service stopped use `node ace app:upgrade` for first installation
+  and subsequent upgrades. It calls `db:upgrade --no-schema-generate`, preserves
+  failure status and verifies the recorded migrations on success. Allow upgrade
+  and backup preparation to open an older database. Require schema integrity on
+  the relevant database before setup, credential recovery or restored-access
+  invalidation. In an extracted release invoke `node ace.js` from `apps/backend/build/`.
+  See 06 and 12 for recovery order and rollback using verified backups.
 
 ### 4.2 `config/auth.ts`
 ```ts
@@ -690,21 +788,24 @@ export default defineConfig({
 - `config/admission.ts` uses `defineConfig(app => ...)`. Parse and trim
   `TIMELENS_ALLOWED_EMAIL_DOMAINS`, lower-case entries and include
   `domains: { allowed: domains }` only when nonempty. Set
-  `approval: { required: true, authorize: { decide, list } }`; both callbacks lazily
-  resolve `timelens.admission_rules` and delegate to its `admissionAuthorize` methods.
-  Use the supplied transaction for membership checks. Only admitted active owners/admins
-  may manage eligible other accounts. Listing is allowed only for a company-wide approver.
+  `approval: { required: true, authorize: { decide, list, filterList } }`.
+  Resolve `timelens.admission_rules` lazily and pass the package context,
+  including `scope` and `trx`, to its `admissionAuthorize` methods. Only
+  admitted active owners/admins in the requested company may manage eligible
+  other accounts. Apply the list and decision rules in 09 §2.1.
 - First setup is a trusted-operator flow. Run
   `node ace timelens:bootstrap-owner <email>` from the backend. The operator
   shares the printed single-use link privately. Acceptance confirms the email and attaches
   operator approval through `withInvitationEvidence`; it creates no company membership.
   The authenticated setup endpoint requires a verified, currently admitted
   account with operator approval and matching owner invitation evidence.
-  In one Account Kit transaction, recheck those facts and the absence of a
-  company, insert the company, call `memberships.createFirstMember({ scopeId, userId, trx })`,
-  create the profile and seed default task types. The SQLite writer lock and a unique singleton installation key
-  make the first claim exclusive. Reject subsequent claims. Setup also fixes
-  the company's timezone and week start. No public first-claim endpoint or
+  Use `InstallationCompanyService` for discovery and the only company creation path.
+  Inside the Account Kit transaction, after taking the SQLite writer lock,
+  verify the sole identity, operator evidence and absence of companies and
+  memberships again. Insert the company, call `memberships.createFirstMember({ scopeId, userId, trx })`,
+  create the profile and revision, seed the common task types and record the
+  setup event together. Reject subsequent claims and ambiguous installations
+  as in 04. Setup fixes the company's currency, time zone and week start. No public first-claim endpoint or
   shared bootstrap password exists. Keep bootstrap possible without SMTP.
   The custom command checks for an existing company and uses
   `admission.eligibleDomain(email)` before calling
@@ -750,7 +851,9 @@ export default defineConfig({
   For unsafe requests accept an exact configured public or allowed origin.
   With missing or empty Origin require `Sec-Fetch-Site: same-origin`. Reject
   literal `null` and other origins even when fetch metadata says same-origin.
-  Require the Shield token independently for every unsafe browser request.
+  Apply this policy to signed-out and signed-in traffic alike. Map the
+  package refusal to `403 E_ORIGIN_GUARD_REJECTED` in the common API envelope
+  before the package's default response handler runs.
 - `config/password_confirmations.ts` uses `defineConfig` with an `authorize` callback
   that lazily resolves `timelens.password_confirmation_rules` and delegates to
   `authorizePasswordConfirmation`. See 09 for scope and intent binding.
@@ -766,50 +869,88 @@ export default defineConfig({
 
 ### 4.7 Session and browser request security
 
-- Enable Shield CSRF for POST, PUT, PATCH and DELETE. Apply session middleware before Shield to the API, including public account routes. Exclude stateless readiness and static files from session and CSRF processing. Keep the remaining security headers on these responses. A fresh `GET /api/v1/bootstrap` returns the current `request.csrfToken` in an uncached JSON response, including when signed out. The browser sends `X-CSRF-Token` on unsafe requests. The session cookie stays HTTP-only. Regenerate the session and CSRF secret across authentication changes and refresh bootstrap before further writes. Map a missing or invalid token to `403 E_BAD_CSRF_TOKEN` without echoing it.
-- Serve the SPA and API from the same origin. Allow the configured development origin explicitly if using separate servers. Permit only listed credentialed CORS origins and required request headers. Keep readiness stateless and exclude secrets and links from logs. Origin Guard and the route's authentication, admission and permission checks still apply.
+- Use Origin Guard for CSRF protection. In `config/shield.ts` set `csrf.enabled`
+  and `csrf.enableXsrfCookie` to `false`. Preserve Shield's CSP, HSTS, frame
+  and content-type protections. Keep security headers on static responses
+  and middleware refusals too.
+- Serve the SPA and API from one origin. Resolve the public origin from
+  `TIMELENS_PUBLIC_URL` or `APP_URL` with the package helpers. Use one parsed
+  allowlist for Origin Guard and credentialed CORS. Require HTTPS in production.
+  Add lane origins only in development. Allow the application headers
+  `Content-Type`, `X-Masquerade-Context`, `X-Account-Operation-Id`,
+  `Idempotency-Key`, `X-Replay-Only` and `X-Password-Confirmation` on permitted preflights. Never trust a request's Host
+  header to establish the allowed origin.
+- Apply session middleware before Shield and authentication on API routes.
+  Keep SPA fallback, static files and readiness stateless. Regenerate the
+  session at authentication changes. Refresh the uncached bootstrap state
+  before further authenticated writes. Check the observed masquerade context
+  independently of origin. Keep credentials and action links out of logs.
+- For credentials and bearer tokens, pass `{ data: requestData(request, request.body()) }`
+  to `request.validateUsing`. Preserve route parameters and headers separately
+  and reject collisions with body keys. Refuse attempts to supply a credential
+  or token by query string.
 
 ## 5. Transactional request deduplication
 
-Use `requestDeduplicator.executeIn(trx, operation, input)` for entry creation,
-timer start/switch/stop, billing issue and void, ownership transfer and member
-anonymisation. Other product edits use `expectedVersion` in the update
-predicate and refetch after an uncertain response. Package-owned invitation,
-admission and account lifecycle operations retain their own transactions.
-Never nest Account Kit transactions.
+Use `@kevinjohn/adonisjs-request-deduplication` for the actions in 04 §1.1.
+Like CapacityLens, call `requestDeduplicator.executeIn(trx, operation, input)`.
+The package owns `request_receipts`, canonical hashing, reservation, conflict
+detection and replay. Use its `replayed` flag to distinguish fresh work.
+Keep one receipt store. Product version checks protect against stale edits
+and billing previews establish which work was reviewed.
+Package-owned invitation, admission and account lifecycle operations retain
+their own transactions. Never nest Account Kit transactions.
 
+- In `start/startup_checks.ts` call
+  `requestDeduplicator.assertSupportedConnection(db.connection())` before
+  serving requests. Repeat for a reopened connection. Use the single SQLite
+  writer in §4.1. Enable this check with the first protected operation in 0.5.
 - Use the transaction and real Kit context from `withActor` for all product
-  writes, including cross-user operations. The package's SQLite writer lock
+  writes, including cross-user operations. Account Kit’s SQLite writer lock
   and retry rules protect the transaction. Pass the same `trx` to Access
   Control and product queries. Capture events during the transaction and
   publish revision notifications only after commit, for fresh writes.
-- Accept `X-Account-Operation-Id` and `Idempotency-Key` as a pair. Mint two UUIDs
-  if neither is supplied; reject a partial pair. Clients retain both and the
-  exact payload across retries. Server-minted keys cannot protect a later request.
-- Derive actor and scope from verified access. Bind the route operation and
-  validated payload, including target IDs and expected versions, to the
-  receipt. Billing issue binds the selected facts through `previewHash`.
-  Recompute and compare the selected facts inside the transaction. Limit
+- Require `X-Account-Operation-Id` and `Idempotency-Key` on protected commands.
+  Return 422 if either or both are missing. Map them in that order to
+  `requestIdentity: { commandId, requestKey }`. For an explicit retry of an
+  uncertain outcome, retain both keys and the exact payload. Add `X-Replay-Only: 1`
+  outside the receipt hash. Refuse other flag values. In the fresh branch
+  refuse a replay-only request with `409 E_REPLAY_UNAVAILABLE` before proof
+  consumption or mutation. Roll back the reservation. See 04 `1.1.
+- Set a stable operation name and pass the authenticated `actorId`,
+  authorised `scopeId` and validated `payload` including target IDs and
+  expected versions. Pass any proof as opaque `authorization`, separate from
+  the payload. Use `parseAuthorization` only on a fresh reservation.
+- Billing issue binds the selected facts through `previewHash`.
+  Recompute and compare those facts only on fresh execution in the transaction. Limit
   selections to 5,000 unique IDs and chunk SQL to at most 200 bind parameters.
   Supply a digest of the sorted validated IDs to the receipt payload along
   with the preview hash, reference and notes. Pass the original IDs to the
   fresh work closure. This keeps both receipt payload and result under the
   package’s 64 KiB defaults even at the 5,000-entry limit.
-- `authorizeAccess` checks current membership, role, resource access and
-  masquerade restrictions before reservation or replay. Declare exactly one
+- `authorizeAccess` checks current admission, membership, viewing restrictions
+  and the authority common to fresh work and replay. Enforce fresh-only role,
+  target and assignment preconditions in `authorizeExecute`. Declare exactly one
   replay policy on each package operation. Use `authorizeReplay` to check
   access to the saved result IDs before reprojecting them. For the minimal
   revision-only anonymisation result, use `replayVisibility: 'covered-by-access'`
   only when the current access check is sufficient. `authorizeExecute`
   checks fresh-write conditions and consumes any required password proof
   through the real Kit context in the same transaction. A replay does not
-  consume proof or emit an event. Store bounded IDs, versions and outcomes;
-  reproject fields using current permissions before returning a result.
+  consume proof or emit an event. Store bounded IDs, versions and outcomes.
+  Reproject fields using current permissions before returning a result.
 - Map `E_DUPLICATE_REQUEST_CONFLICT` to `409 E_IDEMPOTENCY_CONFLICT`,
   `E_DUPLICATE_REQUEST_IN_PROGRESS` to its 409 response, and
   `E_INVALID_COMMAND_VALUE` to `400 E_INVALID_COMMAND_VALUE`. Preserve
   unexpected failures. Never perform network calls or emit SSE in a
   retryable transaction callback.
+- From 0.5, have the web maintenance provider run
+  `requestDeduplicator.pruneReceipts(db.connection(), { olderThan })`
+  outside request transactions at web startup and hourly. Set `olderThan` to
+  24 hours before the pass. The package removes completed receipts updated
+  strictly before the cutoff and preserves pending receipts. Report failures
+  and retry on the next pass. Avoid overlapping runs and await active work on
+  shutdown before closing SQLite. An unmarked command with pruned keys can execute again.
 - Unsafe effective-guard requests carry `X-Masquerade-Context` even when
   idle. After a conflict refresh context and require explicit user retry.
   Normal JSON bodies are limited to 1 MiB.
@@ -821,7 +962,7 @@ Never nest Account Kit transactions.
 | `NODE_ENV` | `'development' \| 'production' \| 'test'` | Required | `'production'` |
 | `SESSION_DRIVER` | Literal `database` | `database` | Required store, including tests |
 | `PORT` | Integer | `8787` | Required |
-| `HOST` | Host string | `127.0.0.1` | `0.0.0.0` in the native service |
+| `HOST` | Host string | `127.0.0.1` | Keep the native service on loopback behind the local TLS proxy |
 | `LOG_LEVEL` | Pino level enum | `'info'` | Allowed |
 | `APP_KEY` | Secret (`>= 32` chars) | Required | Required |
 | `APP_URL` | URL (`tld: false`) | Required | Must start with `https://` |
@@ -830,8 +971,8 @@ Never nest Account Kit transactions.
 | `TIMELENS_DB_CLIENT` | Optional `'sqlite'` | `'sqlite'` | Reject any other value |
 | `TIMELENS_BACKUP_DIR` | Optional path | Scheduled backups disabled if empty | Require private writable `/backups` in the native service |
 | `TIMELENS_BACKUP_KEEP` | Int `1..10000` | `48` | Allowed |
-| `TIMELENS_TRUST_PROXY_HEADERS` | `proxy-addr` spec | `false` by default, list trusted proxy addresses explicitly | Allowed |
-| `TIMELENS_CORS_ORIGIN` | Optional CSV origins | Empty | Allowed |
+| `TIMELENS_TRUST_PROXY_HEADERS` | Off, loopback or explicit IP/CIDR list | `0` (off) | `1` (loopback only) in the supplied native service |
+| `TIMELENS_CORS_ORIGIN` | Optional CSV origins | Empty | Explicit HTTPS origins only |
 | `TIMELENS_RATE_LIMIT` | Int `0..1000000` | `300` | **Must be `1..1000000`** (`0` refused!) |
 | `TIMELENS_ALLOW_OPEN_SIGN_UP` | Optional boolean | `false` | Allowed |
 | `TIMELENS_ALLOWED_EMAIL_DOMAINS` | Optional CSV | Empty | Allowed |
@@ -842,3 +983,15 @@ Never nest Account Kit transactions.
 | `TIMELENS_FIXED_TODAY` | Optional ISO `YYYY-MM-DD` | — | **REFUSED in production** |
 | `TIMELENS_FIXED_NOW` | Optional ISO UTC timestamp | — | **REFUSED in production** |
 | `TIMELENS_DEV_WEB_ORIGINS` | Optional CSV | — | Ignored outside development |
+
+Use `config/app.ts` to disable method spoofing and enable generated request IDs.
+Call `configureNodeServer` on the Node HTTP server created by the Ignitor start
+callback. The preload only defines the helper. Apply the limits and request ID
+handling in 09 to every HTTP entry point.
+
+Validate proxy trust before listening. Unset, empty, `0` and `false` disable it.
+`1` and `true` trust loopback only. Accept explicit literal addresses and bounded
+CIDRs through `proxy-addr`. Reject malformed, wildcard and all-peer ranges.
+The local proxy terminates TLS and overwrites forwarded headers. Ignore forwarded
+addresses and protocols from untrusted peers. Exercise the native configuration
+through the proxy and directly as described in 06.

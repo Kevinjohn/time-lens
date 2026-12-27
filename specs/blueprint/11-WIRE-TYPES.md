@@ -22,6 +22,18 @@ and booleans. Server validation remains authoritative.
 
 ## Shared conventions
 
+- Treat the committed invitation responses in 04 as distinct result shapes.
+  For issue and resend, `committed: true` has either `emailed: false`
+  with optional `linkUnavailable: true`, or `delivery: 'unknown'` with no
+  `emailed` field. The latter never asserts that delivery failed.
+  For acceptance, `accepted: true, signInRequired: true` leads to sign-in.
+  None of these 202 responses carries an invitation link. An ordinary
+  invitation and a bootstrap invitation lead to different setup states.
+- On timer start, switch, stop and start on entry creation, `activeTimer`
+  is the current authorised timer or null and `serverNowUtc` is the sample
+  time. Keep that live observation distinct from the original operation's
+  entry and revision. Never repopulate current state from a saved receipt.
+
 - Product IDs are UUID strings, membership IDs are positive integers and user
   IDs use the account package's native type. Preserve package-native invitation,
   session, admission and opaque audit IDs.

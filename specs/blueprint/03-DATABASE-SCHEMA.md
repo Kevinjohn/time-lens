@@ -127,12 +127,18 @@ new user. A second operator decision must fail without leaving a second usable
 invitation. Cancellation before acceptance releases the slot. Remove the index
 on rollback. Test against the actual 017 template and bootstrap transaction.
 The operator runs `timelens:bootstrap-owner` through the package bootstrap flow.
-The first-company transaction admits only the sole verified, admitted identity
-with the matching live bootstrap approval. Recheck that no company exists and
-create its owner membership and profile together. Seed the common task types
-from the setup defaults in the same transaction. The company singleton constraint prevents a
-second company even through an alternate creation path. Credential confirmation
-uses the package confirmation flow for sensitive actions.
+`InstallationCompanyService` owns company discovery and is the only production
+creation path. The authenticated setup endpoint requires the sole verified,
+admitted identity with matching live operator approval and owner invitation
+evidence. Inside the package transaction, acquire the writer lock described
+below, then re-read the company and membership tables and that evidence.
+Require no company and no membership before inserting the company, owner
+membership, profile, revision and common task types together. Recheck current
+authority inside the transaction. A second setup after one company exists
+returns `409 E_COMPANY_ALREADY_INITIALIZED`. Discovery or setup with multiple
+companies returns `409 E_MULTIPLE_COMPANIES`. Refuse an inconsistent
+installation with memberships but no company. Keep the package's writer-lock
+singleton row and the partial operator-approval index.
 
 Disable physical account and membership deletion in application routes. Enforce
 durable membership identity with SQLite triggers rejecting DELETE and changes
@@ -144,7 +150,6 @@ and financial references. Company deletion is outside the product lifecycle.
 #### `001_create_companies_table.ts` (`companies`)
 
 - `metadata(table)`
-- `installation_slot`: integer NOT NULL UNIQUE DEFAULT 1, CHECK (installation_slot = 1).
 - `name`: `string(120).notNullable()`
 - `color`: `string(32).notNullable()`
 - `timezone`: `string(64).notNullable().defaultTo('Europe/London')`
@@ -158,7 +163,9 @@ and financial references. Company deletion is outside the product lifecycle.
 - `approval_required`: integer NOT NULL DEFAULT 1, CHECK (approval_required IN (0,1))
 - `language`: `string(16).notNullable().defaultTo('en')`
 - Timezone, currency and week start are fixed at setup. Reject changes to these
-  fields, id and installation_slot with an update trigger.
+  fields and id with an update trigger. The service enforces the installation's
+  single-company policy under the writer lock. The schema supports scoped
+  references and multi-company isolation tests.
 
 #### `024_create_company_revisions_table.ts` (`company_revisions`)
 
@@ -416,8 +423,9 @@ amounts. Check each addition and final total. The batch transaction verifies
 line count, total minutes and the sum of rounded amounts. Active entry links
 must correspond to one line in a locked batch; no voided batch owns a live link.
 
-Serialize company mutations in one SQLite write transaction. Acquire the write
-lock before reading mutable company state and recheck current authority,
+Serialize company mutations in one SQLite write transaction. Use the shared
+package transaction and its writer-lock row as described in 01 and 09. Acquire
+the write lock before reading mutable company state and recheck current authority,
 versions, week status, entry links and archive state. Retry only known transient
 busy failures, with bounded retries. Publish SSE after commit. Compare
 expectedVersion with the stored version in the UPDATE predicate and increment
@@ -432,83 +440,183 @@ unchanged selection.
 
 Member scrubbing retains membership and financial references. Clear personal
 notes and identifying text within the defined scope, advance versions and
-updated_at on affected mutable rows, and clear affected receipts. Revoke access
+updated_at on affected mutable rows, and remove only the scrubbed actor’s
+receipts in this company under the rule in 12 §3. Revoke access
 and credentials through the owning package flows. Keep immutable financial
 snapshots intact.
 
-For negative company-scope tests, exercise the guard migrations on isolated
-fixture tables with two synthetic parent scopes and actual child constraints.
-Test the production singleton separately against a second company insert.
-Against the full application use foreign or absent IDs and verify no unscoped
-result or mutation. Never disable a production constraint to make a journey pass.
+For isolation tests, insert two companies and their children into the normally
+migrated test database below the installation discovery boundary. Exercise real
+foreign keys, triggers, scoped model reads and writes with those fixtures.
+Run the normal application journey with one company. Never disable a production
+constraint to make a test pass. Test an inconsistent membership count at the
+service boundary if the foreign key prevents that state in the database.
 
-## 3. Lucid models
+## 3. Generated Lucid schemas and model boundaries
 
-Use `@kevinjohn/adonisjs-lucid-checked-columns` for ISO date, UTC timestamp and
-JSON string columns. Generate UUIDs and canonical UTC ISO strings on creation in
-the shared product model or creation service. Set created_at and updated_at on
-insert and updated_at on each successful write. Query-builder writes bypass model
-hooks, so the mutation service supplies these values and increments version.
+Enable Lucid schema generation in the database configuration with
+`schemaGeneration: { enabled: true, rulesPaths: ['./database/schema_rules.js'] }`. Generate and commit
+`database/schema.ts` from the migrated development database using
+`node ace schema:generate`. Never edit the generated classes. Run generation
+after each migration change and check the diff. For installed databases use
+`app:upgrade` as in 06. It runs migrations without regenerating the schema.
 
-Compose `withSoftDeletes` for Client, TaskType, Project and TimeEntry. Its
-deletedAt contract is a Luxon DateTime and instance delete sets DateTime.local().
-Declare the dateTime column on the archivable base model before composition,
-with prepare/consume functions that convert to and from canonical UTC ISO strings.
-The mixin preserves a declared dateTime column. Use instance delete/restore
-inside the version-checked mutation transaction; do not use bulk soft-delete
-methods, which format timestamps outside the canonical UTC mapping. Ensure the write
-increments version and updated_at in the same transaction. Stop a running timer
-before deleting it. Historical reports, billing and detail queries must
-include archived parents with `withTrashed` or scoped SQL joins. Ordinary
-catalogue queries exclude archived rows.
+Use `database/schema_rules.ts` to describe product column types. The following
+shows the pattern for projects. Apply it to every product table, including
+nullable timestamps, calendar dates and integer flags. Leave package tables'
+rules compatible with their owning adapters.
+
+```ts
+import type { SchemaRules } from '@adonisjs/lucid/types/schema_generator'
+
+const instant = { tsType: 'string', decorators: [{ name: '@column' }] }
+const flag = { tsType: 'boolean', decorators: [{ name: '@column' }] }
+const deletedAt = {
+  tsType: "import('luxon').DateTime",
+  decorators: [{ name: '@column' }],
+}
+
+export default {
+  tables: {
+    projects: {
+      columns: {
+        created_at: instant,
+        updated_at: instant,
+        deleted_at: deletedAt,
+        is_private: flag,
+        budget_includes_non_billable: flag,
+        entry_history_locked: flag,
+      },
+    },
+  },
+} satisfies SchemaRules
+```
+
+Store `created_at`, `updated_at` and every product instant as canonical UTC
+ISO text with millisecond precision. Use `isoDateColumn` for calendar dates,
+`isoTimestampColumn` for text instants and `jsonColumn` with a weekday-array
+predicate for working days. Check distinct, nonempty weekdays separately.
+Validate the corresponding generated types and install the checked column
+options on the model. The rules describe generated types and decorators, and
+the model supplies runtime checks. Apply the boolean rule to company
+`approval_required`, task type defaults, client privacy, project flags,
+project-task flags, entry billability and batch `approval_required`. Use a
+checked safe-integer mapping for monetary columns whose driver representation
+can be bigint. Validate raw query results separately.
+
+### Scoped models
+
+Port [CapacityLens’s `withCompanyScope`](https://github.com/Kevinjohn/capacitylens/blob/1848256fff9e7885d0ca5f4e277fc465d8cdfe06/apps/backend/app/services/models/scoped_model.ts)
+to `app/services/models/scoped_model.ts`. Keep the private query tracking and the
+find, fetch, save and delete hooks. Reject a missing or blank scope and refuse a
+change to a stored row's company. Compose the mixin with the generated models for
+member profiles, catalogues, assignments, weeks, entries, batches and lines.
+
+Use `InstallationCompanyService` for company discovery and creation. Set
+`selfAssignPrimaryKey = true` for Company and query settings by authorised
+company ID. Use explicit company-scoped queries for `company_revisions`
+(keyed by `company_id`) and dismissals (composite keys). Keep package records
+behind their owning APIs.
+
+Use `Model.query().withScopes((scopes) => scopes.forCompany(companyId))` on
+reads. A scoped lookup supplies the instance for a mutation. The hooks cover
+model find, fetch, save and delete. Query-builder aggregates, updates, deletes,
+raw SQL and relation paths that bypass hooks require explicit company predicates
+and real database tests. Scope each joined table and the membership's
+`scope_id`. Avoid unscoped primary-key lookup in mutation and recovery paths.
+Enforce immutable company and parent references in SQLite as in §1.
+
+Adapt [CapacityLens’s `booleanColumn`](https://github.com/Kevinjohn/capacitylens/blob/1848256fff9e7885d0ca5f4e277fc465d8cdfe06/apps/backend/app/services/models/scalar_column.ts)
+in `app/services/models/scalar_column.ts`. For non-nullable flags, accept
+only booleans on write and integer 0 or 1 on read. Reject malformed values,
+including null, with the table and column name. Keep the database CHECK too.
+
+### Archive lifecycle and version checks
+
+Register the Soft Delete provider once. Compose the installed
+`withSoftDeletes` mixin on Client, TaskType, Project and TimeEntry only.
+The mixin uses a Luxon `deletedAt` and instance delete/restore. Supply the
+UTC mapping on each model so the mixin's local DateTime becomes canonical
+UTC text. For example, `app/models/project.ts` follows this shape.
 
 ```ts
 import { compose } from '@adonisjs/core/helpers'
-import { BaseModel, column } from '@adonisjs/lucid/orm'
+import { column } from '@adonisjs/lucid/orm'
+import { isIsoTimestamp, isoDateColumn, isoTimestampColumn }
+  from '@kevinjohn/adonisjs-lucid-checked-columns'
 import { withSoftDeletes } from '@kevinjohn/adonisjs-lucid-soft-delete'
-import { isoDateColumn, isoTimestampColumn } from '@kevinjohn/adonisjs-lucid-checked-columns'
 import { DateTime } from 'luxon'
+import { ProjectSchema } from '#database/schema'
+import { booleanColumn } from '#services/models/scalar_column'
+import { withCompanyScope } from '#services/models/scoped_model'
 
-class ProductModel extends BaseModel {
-  static selfAssignPrimaryKey = true
-  @column({ isPrimary: true }) declare id: string
-  @column(isoTimestampColumn('product', 'created_at')) declare createdAt: string
-  @column(isoTimestampColumn('product', 'updated_at')) declare updatedAt: string
-  @column() declare version: number
-}
+export default class Project extends compose(ProjectSchema, withCompanyScope, withSoftDeletes) {
+  @column(booleanColumn('projects', 'is_private')) declare isPrivate: boolean
+  @column(booleanColumn('projects', 'budget_includes_non_billable'))
+  declare budgetIncludesNonBillable: boolean
+  @column(booleanColumn('projects', 'entry_history_locked')) declare entryHistoryLocked: boolean
+  @column(isoDateColumn('projects', 'starts_on')) declare startsOn: string | null
+  @column(isoDateColumn('projects', 'ends_on')) declare endsOn: string | null
+  @column(isoTimestampColumn('projects', 'created_at')) declare createdAt: string
+  @column(isoTimestampColumn('projects', 'updated_at')) declare updatedAt: string
 
-class ArchivableProduct extends ProductModel {
   @column.dateTime({
-    prepare: (value: DateTime | null) => value?.toUTC().toISO() ?? null,
-    consume: (value: string | null) => value === null ? null : DateTime.fromISO(value, { zone: 'utc' }),
+    prepare: (value: DateTime | null) => {
+      if (value === null) return null
+      const iso = value.toUTC().toISO()
+      if (!isIsoTimestamp(iso)) throw new Error('Invalid projects.deleted_at')
+      return iso
+    },
+    consume: (value: unknown) => {
+      if (value === null) return null
+      if (!isIsoTimestamp(value)) throw new Error('Invalid projects.deleted_at')
+      return DateTime.fromISO(value, { zone: 'utc' })
+    },
   })
   declare deletedAt: DateTime | null
 }
-
-export default class TimeEntry extends compose(ArchivableProduct, withSoftDeletes) {
-  static table = 'time_entries'
-  @column() declare companyId: string
-  @column() declare membershipId: number
-  @column() declare projectId: string
-  @column() declare projectTaskId: string
-  @column(isoDateColumn('time_entries', 'spent_date')) declare spentDate: string
-  @column() declare durationMinutes: number
-  @column(isoTimestampColumn('time_entries', 'timer_started_at')) declare timerStartedAt: string | null
-  @column() declare billingModel: string
-  @column() declare notes: string | null
-  @column({ consume: (v: number | boolean) => Boolean(v), prepare: (v: boolean) => v ? 1 : 0 })
-  declare isBillable: boolean
-  @column() declare billableRateMinor: number
-  @column() declare costRateMinor: number
-  @column() declare billingBatchId: string | null
-  @column() declare billedMinutes: number | null
-}
 ```
 
-For an archive or restore the service obtains the scoped instance with the transaction client, reserves the next version with a conditional update and refreshes the instance in the same transaction using the correct visibility mode. For a trashed row, use a fresh scoped `onlyTrashed()` lookup instead of an ordinary refresh. Call the instance lifecycle with that transaction. Failure rolls back both statements. Use a single version advance. Verify the affected row and read the resulting state using the appropriate visibility before returning.
+Apply the checked mappings to their corresponding product fields. Assign UUIDs,
+`created_at` and `updated_at` on creation and advance `updated_at` on each successful change. Query-builder writes bypass
+model hooks and column conversions, so the mutation service validates values,
+sets `updated_at` and increments `version` explicitly.
 
-The creation service assigns the UUID and timestamps before saving. Map bigint
-columns through checked safe-integer prepare/consume functions in the actual
-models. The example's plain numeric columns stand for those shared checked
-mappings. Validate timestamp and date strings on raw queries as well as on
-model writes.
+For archive, fetch an ordinary scoped instance in the write transaction.
+For restore, use a scoped `onlyTrashed()` lookup. Compare the expected version
+under the writer lock and reserve the next version with a conditional update
+on company, ID and expected version. Set `updated_at` in the same statement.
+Require one affected row, then re-read the full model with the same scope,
+visibility and transaction. Require loaded `id`, `companyId`, `version` and
+`deletedAt`, including an explicit null for an active row. Refuse partial
+instances before invoking `delete()` or `restore()`. When `deletedAt` is
+missing, v0.9.6 can query by primary key alone before the delete hook runs.
+Bind the instance with `useTransaction(trx)` before invoking the lifecycle.
+A failed hook or write rolls back the version reservation
+and all accompanying changes. Advance the version once and verify the resulting
+state. Stop a running timer before deleting it. Exclude bulk deletion, bulk
+restoration and force deletion from interactive routes.
+
+Ordinary catalogue and time queries exclude archived rows. Historical reports,
+billing and detail queries use `withTrashed()` on each required archived parent
+or scoped SQL joins with explicit visibility predicates. An issued line joins
+its own frozen references. Include deleted entries only for recovery, authorised
+export and explicit integrity checks.
+
+### Acceptance evidence
+
+- From 0.2, generate schemas from real migrations and verify regeneration,
+  strict column round trips, malformed persisted values, and checked boolean
+  writes and reads. Use two companies and children in the normally migrated
+  database to test unscoped refusal, scoped reads, cross-company references and
+  write guards. Exercise the installation service separately for concurrent
+  setup, an existing company, inconsistent membership count and multiple companies.
+- Test the installed mixin when each model lands in 0.2, 0.4 and 0.5. Cover ordinary
+  reads, relations, pagination and counts. Add timer and budget cases in 1.1 and 2.1. Check cross-company and stale
+  restoration, hook failure rollback, canonical UTC storage and repeated
+  archive/restore. Verify the conditional update advances the version once.
+  Pass a projection missing `deletedAt` to each lifecycle path and verify
+  refusal before any primary-key-only lookup, with no committed changes.
+- At 3.2 and 3.4, exercise archived parents through reporting, billing, void,
+  re-bill and role-projected export. Verify historical references remain
+  resolvable and deleted time stays excluded from ordinary totals.

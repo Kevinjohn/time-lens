@@ -532,6 +532,9 @@ export function formatCsvCell(value: string): string {
 }
 ```
 
-Place the function in `packages/shared/src/lib/csv.ts`. Test formula prefixes
+Use this example only for the local encoder fallback. Qualify one server writer
+at 1.4 using the [COE export criteria](../LENS-COE-PLAN.md#dependencies-and-models).
+Use UTF-8 without a BOM. Round-trip `Zoë` and `李` through a UTF-8 reader and
+verify the first header has no extra character. Test formula prefixes
 after whitespace and control characters, leading tab and carriage return, commas,
 quotes, multiline text and ordinary text. Join cells with commas and rows with CRLF.

@@ -31,7 +31,7 @@ All frontend code lives in `apps/frontend/src/` using React 19, TypeScript 5.9, 
 | `/account` | `AccountScreen` | `member`+ | `/sign-in` |
 | `/help` | `HelpScreen` | `member`+ | `/sign-in` |
 
-Resolve bootstrap before rendering protected screens. Use `accountState` to
+Resolve bootstrap before rendering protected screens. On `E_MULTIPLE_COMPANIES` show the operator guidance from 04 and do not select a company or offer setup. Use `accountState` to
 distinguish `signed_out`, `unverified`, `pending`, `denied` and `admitted`.
 Route signed-out users to `/sign-in`, unverified users to verification and
 pending users to `/admission-pending`. Denied or suspended accounts see an
@@ -73,9 +73,12 @@ action. Resending replaces the previous link.
 
 Optional public sign-up collects full name and email. The address holder sets the password when verifying the email. Show this flow only when open registration is enabled.
 
-Use the system theme and respect reduced motion. Below 768px use the navigation
-sheet and stack forms. From 768px through 1023px keep the sheet unless the
-sidebar is explicitly opened. From 1024px show the 240px desktop sidebar.
+Default to Light. Offer Light, Dark and System in the account display preferences.
+Respect reduced motion. Through 767px use the navigation sheet and stack forms.
+Above that width use the desktop sidebar. Initially collapse it to the icon rail
+through 1023px or at heights up to 480px. Honour an explicit desktop choice.
+Use TimeLens-specific device keys for theme and desktop sidebar preferences.
+If storage is unavailable, fall back to Light and the viewport defaults.
 Keep the seven-day grid horizontally scrollable within its labelled region,
 without making the page scroll sideways.
 
@@ -91,7 +94,7 @@ Generate the Tuyau client types from the backend using the CapacityLens codegen 
 
 ### 2.1 AppShell Layout (`AppShell.tsx`)
 1. **MasqueradeBanner** (top full-width sticky amber strip, rendered only when viewing): shows *"Viewing as <Member Name> (<Role>) — read-only · <mm:ss> left"* using authoritative bootstrap context, with **Stop viewing as**. There is no extension action. Refresh bootstrap on expiry or context conflict.
-2. **AppSidebar** (fixed 240px desktop, collapsible sheet below 1024px):
+2. **AppSidebar** (12rem expanded, 3.5rem icon rail, mobile sheet through 767px):
    - Top brand header: TimeLens logo + Company name
    - Group *Work*: **Track** (`/track`), **Approvals** (`/approvals`, `manager`+, shows pending integer badge), **Projects** (`/projects`), **Reports** (`/reports`, `manager`+)
    - Group *Manage*: **Clients** (`/clients`, `manager`+), **Tasks** (`/tasks`, `manager`+), **Team** (`/team`, `admin`+), **Settings** (`/settings`, `admin`+)
@@ -205,11 +208,14 @@ membership change, viewing start/stop/expiry, or access loss. Cancel requests an
 close the event stream before switching. Ignore callbacks from the old client.
 Bootstrap has a separate uncached identity gate and is refetched on each transition.
 Do not use previous data across identities. Include every server filter and page in
-the key. The following prefixes support targeted invalidation within that client.
+the key. Key real-account sessions separately from viewed data. As their
+screens arrive, include company and filters or cursor for invitations and
+admissions, company for diagnostics, and company plus resource ID for member
+offboarding and client or task detail. Keep secrets out of keys. The following
+prefixes support targeted invalidation within that client.
 
 ```ts
 export const queryKeys = {
-  bootstrap: ['bootstrap'] as const,
   catalog: (companyId: string, page: number, membershipId?: number) =>
     ['companies', companyId, 'track-catalog', { page, membershipId }] as const,
   timeEntries: (companyId: string, from: string, to: string, membershipId?: number, page = 1) =>
@@ -245,29 +251,31 @@ export const queryKeys = {
 
 ### 4.3 Writes and identity boundary
 
+Use `networkMode: 'always'` and `retry: false` for mutations. Surface actual failures immediately. Never persist or resume paused writes on reconnect. Classify conflicts by code using the [COE recovery rules](../LENS-COE-PLAN.md#writes-and-synchronisation). A malformed success response leaves the outcome uncertain.
+
 Load all pages for the selected week before calculating totals or deciding whether a cell has multiple entries. Track reads use the documented 200-row pages in stable date, creation and ID order. Fetch all catalogue pages before presenting a complete project selector. Fetch all review pages before displaying the complete week.
 
 For inline Week Grid edits, keep a simple pending draft per cell over confirmed data. Keep totals based on confirmed entries until the server responds. Coalesce Enter and blur into one submission and disable that cell while pending. Reconcile the returned ID and version on success. On failure retain the draft and show the error beside the cell. Other writes update the displayed resource after confirmation. Never chain edits through temporary IDs.
 
-Bootstrap first, even before sign-in. Keep `csrfToken` in memory and send it as `X-CSRF-Token` on all unsafe requests. Fetch it again after authentication changes or a CSRF refusal. Preserve unsaved input when the identity is unchanged and require explicit retry.
+Bootstrap before sign-in to resolve the account and setup options. Refresh it after authentication changes. Let the browser supply origin and fetch metadata. On `E_ORIGIN_GUARD_REJECTED` explain that the request was blocked and direct the user to the configured site. Preserve unsaved input while the identity is unchanged and require explicit retry.
 
-Each authenticated intent captures the current identity and `X-Masquerade-Context` from `bootstrap.masquerade.context`, including the idle context. Stop viewing uses the observed context even after access loss. On mismatch fetch raw bootstrap and require a fresh stop action. Signed-out sign-in and sign-up use origin and CSRF protection. On `E_MASQUERADE_CONTEXT_REQUIRED`, `E_MASQUERADE_CONTEXT_CHANGED` or `E_MASQUERADE_ACTION_BLOCKED`, stop writes, refresh bootstrap and discard the old identity's pending work. Never replay an intent under a different identity.
+Each authenticated intent captures the current identity and `X-Masquerade-Context` from `bootstrap.masquerade.context`, including the idle context. Stop viewing uses the observed context even after access loss. On mismatch fetch raw bootstrap and require a fresh stop action. On `E_MASQUERADE_CONTEXT_REQUIRED`, `E_MASQUERADE_CONTEXT_CHANGED` or `E_MASQUERADE_ACTION_BLOCKED`, stop writes, refresh bootstrap and discard the old identity's pending work. Never replay an intent under a different identity.
 
-Send paired `X-Account-Operation-Id` and `Idempotency-Key` headers for entry creation, timer start/switch/stop, billing issue and void, ownership transfer and member anonymisation. Generate both once for the intent and preserve the exact request for an identical retry. For other writes, send `expectedVersion` where applicable and refetch after an uncertain outcome before offering another action. A timeout can follow a committed write. Do not retry destructive operations automatically.
+Send paired `X-Account-Operation-Id` and `Idempotency-Key` headers for entry creation, timer start/switch/stop, billing issue and void, ownership transfer and member anonymisation. Generate two independent random UUIDs once per intent and keep it in memory with the request and first-send time. Keep the original context and any confirmation and expiry with the intent. Offer an explicit `X-Replay-Only: 1` retry with the same pair and body only while all are intact, any proof is unexpired and the intent is less than 24 hours old. On `E_REPLAY_UNAVAILABLE` reconcile without an automatic fresh write. On expiry, reload, lost keys or recovery from a backup, refetch the current state and require a new explicit action. Never mint replacement keys to resend an uncertain write. For other writes, send `expectedVersion` where applicable and refetch after an uncertain outcome before offering another action. A timeout can follow a committed write. Do not retry destructive operations automatically.
 
 An implicit draft week uses version 0. For a version conflict, fetch the current record and offer comparison and explicit resubmission. Stop sends the displayed timer ID and version. A changed timer requires refresh and an explicit new action. Reconcile a retried timer operation with a fresh tracking read. Never reinstall an older running timer from a delayed response. Announce failures and keep corrective messages available.
 
 ### 4.4 SSE reconciliation
 
-Open an `EventSource` for `/api/v1/companies/:companyId/events` only for an authenticated, admitted, non-masquerading session. Close on identity changes or access loss. The server rechecks access on events and heartbeats. The `revision` event contains only `{ revision }` and serves as a sync hint.
+Open an `EventSource` for `/api/v1/companies/:companyId/events` only for an authenticated, admitted, non-masquerading session. Close on identity changes or access loss. The server rechecks access on events and heartbeats. The `revision` event contains only `{ revision }` and serves as a sync hint. On stream failure capture its state before closing it. Use the existing fallback interval for reconnectable failures. A terminal closure, including a 204 at the per-user limit, stays on polling until reload or fresh sign-in establishes a new connection.
 
-When the revision advances, refetch relevant visible data and invalidate affected cached queries as appropriate. Refresh bootstrap when access may have changed. Revisions do not invalidate unrelated pages, pending operations or billing previews. Do not assume the stream replays missed events. Refetch on reconnect, every 30 seconds as a fallback, and on window focus. On access loss, close the stream, refresh bootstrap and clear identity-scoped data before showing protected content.
+When the revision advances, refetch relevant visible data and invalidate affected cached queries as appropriate. Refresh uncached bootstrap on new revisions and every 30 seconds even on a healthy stream with no revision change. Coalesce checks and use a five-second timeout. Schedule the next access check by the 30-second deadline with allowance for timer drift. Keep the display expiry independent of network completion. A short pause while a late check completes is preferable to showing stale access. In a running foreground tab block protected data older than 35 seconds from the start of the last successful access check. Avoid blanking working screens during routine checks. On failure block protected rendering and writes until revalidated. Revalidate before resuming on wake. Ignore out-of-order results per scope and query. Revisions do not invalidate unrelated pages, pending operations or billing previews. Do not assume the stream replays missed events. Refetch on reconnect, every 30 seconds as a fallback, and on window focus. On access loss, close the stream, refresh bootstrap and clear identity-scoped data before showing protected content.
 
 ### 4.5 Verification
 
 Exercise rapid Enter and blur, pending cell drafts with confirmed totals, concurrent timer switches, a lost response with a deduplicated retry, uncertain non-deduplicated writes, stale versions and restore failures, and two deletions within the toast window. Use controlled pending responses to test sign-out and viewing start/stop/expiry during writes. Verify old responses cannot update the new identity. Deliver revision hints out of order and across reconnects, and check fallback refresh and focus. Exercise bootstrap gates for signed-out, unverified, pending, denied and admitted accounts. Test cross-tab viewing and expiry and rejected sensitive navigation.
 
-Verify role-projected fields never appear in lower-role views. Test billing with approval both enabled and disabled, selection changes, changed selected records and unrelated revisions. Test keyboard-only navigation, focus return, undo after toast expiry, and light and dark themes at narrow widths. Generate client types from the backend through the CapacityLens workflow and check the frontend against those types.
+Verify role-projected fields never appear in lower-role views. Test billing with approval both enabled and disabled, selection changes, changed selected records and unrelated revisions. Test keyboard-only navigation, focus return, undo after toast expiry and all theme choices. Check the sheet, icon rail and expanded sidebar at widths of 767, 768, 1023 and 1024px. At 1024px wide, test heights of 480 and 481px with and without a stored sidebar choice. Translate accessible sheet labels and give collapsed items accessible names. Generate client types from the backend through the CapacityLens workflow and check the frontend against those types.
 ---
 
 ## 5. Base UI Governance & WCAG 2.1 AA Checklist

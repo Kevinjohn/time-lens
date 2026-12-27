@@ -4,6 +4,8 @@ This is the plan for the first self-hosted beta. The documents describe target b
 
 ## 1. Reading guide
 
+Use the [Lens COE plan](../LENS-COE-PLAN.md) for the CapacityLens comparison, reuse decisions and corrections by milestone. Apply its explicit amendments to the owning contracts before building the affected slice. Keep the existing delivery order and local fallbacks.
+
 Start with the assigned change in [07](./07-PR-EXECUTION-RUNBOOKS.md). The first milestone ends with an owner inviting a colleague who can log time on a real project and find the saved entry again after a reload. The runbook gives dependencies and evidence for each change. Use the documents below for their respective contracts. Resolve discrepancies in the owning contract and its consumers in the same change.
 
 | Reference | Authority |
@@ -26,8 +28,8 @@ Start with the assigned change in [07](./07-PR-EXECUTION-RUNBOOKS.md). The first
 
 - Store durations as integer minutes, including zero only where the lifecycle permits it. Use integer minor units and checked arithmetic for money. Derive dates from the company zone and elapsed time from instants.
 - Use `{ errors: [{ code, message }] }` for API errors, with the additional details in 04. Test the exact status, code and effect on persisted state at the HTTP boundary.
-- Resolve package services lazily where required by 01 and 09. Pass the owning transaction through every participating operation. Use receipts for the operations in 04 §1.1. Check the edited record or aggregate version for ordinary updates. A change elsewhere in the company can signal a refresh without vetoing the edit. Publish revision events after commit and recover missed events by refetching authorised state.
-- Derive scope, role and membership from the authenticated request. Scope every company query, including archived relations, and enforce same-company references as specified in 03. Project fields on the server before searching, sorting, caching, replaying or exporting.
+- Resolve package services lazily where required by 01 and 09. Pass the owning transaction through every participating operation. Use Request Deduplication for the operations in 04 §1.1. Check the edited record or aggregate version for ordinary updates. A change elsewhere in the company can signal a refresh without vetoing the edit. Publish revision events after commit and recover missed events by refetching authorised state.
+- Derive scope, role and membership from the authenticated request. Require `withCompanyScope` on company-owned product models, scope every query including archived relations and enforce same-company references as specified in 03. Project fields on the server before searching, sorting, caching, replaying or exporting.
 - Let backend validators and response projections drive the generated HTTP registry. Use 11 to check the contract, including fields a role must never receive. Share domain calculations and genuinely common types.
 - Use the locked versions and scripts available at the current stage in 07. Keep new work within the assigned change. In particular, keep the prototype separate from the running product.
 
@@ -50,8 +52,8 @@ Reuse the account, membership, isolation and operator patterns proven in Capacit
 
 ## Beta boundaries
 
-- Ship a native, single-process installation using one SQLite database, WAL and a single connection. Exercise that same configuration in CI, including contention and recovery. Distribute native Linux archives for x64 and arm64.
-- One company per installation. An operator provisions the initial verified owner through Account Admission. The server serialises first setup. Public requests cannot claim ownership. Invite by default. Allow public applications only when enabled after setup with configured mail. Retain read-only, time-limited View as member and password confirmation for sensitive actions.
+- Ship a native, single-process installation behind a local TLS proxy using one SQLite database, WAL and a single connection. Exercise that same configuration in CI, including contention and recovery. Distribute native Linux archives for x64 and arm64.
+- One company per installation. An operator provisions the initial verified owner through Account Admission. `InstallationCompanyService` checks the company limit inside the serialised setup transaction. Keep the schema capable of exercising isolation between companies. Public requests cannot claim ownership. Invite by default. Allow public applications only when enabled after setup with configured mail. Retain read-only, time-limited View as member and password confirmation for sensitive actions.
 - Set currency, time zone and week start at company creation. Explain the permanent choices before saving. Keep dates in company calendar time and elapsed timers in UTC.
 - Offer project and person hourly pricing, fixed fees and non-billable projects. Support total hours and monetary budgets where meaningful. Keep project cost and profitability restricted to admins and owners. Rates on existing time change only through permitted edits that resolve a new snapshot.
 - Preserve financial identities, closed weeks and billed history through suspension, anonymisation and voiding. A billing batch hands eligible hours to accounting via CSV and a printable breakdown. Offer a downloadable company JSON export, individual member anonymisation and verified SQLite backup and restore. The download supports inspection and portability. The backup recovers the installation.
@@ -68,7 +70,16 @@ Reuse the account, membership, isolation and operator patterns proven in Capacit
 
 ## AdonisJS framework departures
 
-1. From PR 0.2, `apps/backend/.env.test` uses `SESSION_DRIVER=database`. Account Kit requires a revocable database-backed session store, including in tests. This is the sole departure from TST-15. Exercise sign-in, session revocation and expiry against the database store.
+1. Company-owned product models reject unscoped reads and missing or changed company IDs. Explicitly authorise and scope bulk operations in the caller’s transaction because model hooks do not cover them.
+2. Keep canonical UTC timestamps with milliseconds and calendar dates through Lucid Checked Columns. Use checked SQLite flags and the Soft Delete mixin’s UTC-mapped `deletedAt` for archived rows.
+3. Origin Guard enforces CSRF protection using the public and allowed origins and same-origin fetch metadata. Disable Shield’s token mechanism and retain its security headers.
+4. Middleware checks membership early. Access Control checks live permissions again inside the owning transaction, including package callbacks. Do not duplicate those rules in Bouncer policies.
+5. The Node server removes incoming `X-Request-Id` before AdonisJS generates its own correlation ID.
+6. Start database groups from a clean migrated database. Use test-wide transactions only for isolated database work. HTTP, Account Kit and contention tests need real top-level transactions and explicit fixture cleanup.
+7. Validate credentials and bearer tokens from the request body alone with `requestData` so URL parameters cannot supply them. Use `request.validateUsing` for ordinary requests.
+8. Account Kit owns credentials, sign-in and sessions. The user model omits `withAuthFinder` and product code does not invoke `verifyCredentials`.
+9. From PR 0.2, `apps/backend/.env.test` uses `SESSION_DRIVER=database`. Account Kit requires a revocable database-backed session store, including in tests. This is the sole exception to TST-15.
+10. Wrap session middleware to leave static assets, SPA fallback and readiness stateless while providing the session before authentication and masquerade checks on API routes.
 <!-- decisions:end -->
 
 ## 4. Terminology seed

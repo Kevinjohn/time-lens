@@ -204,7 +204,7 @@ TimeLens inherits **CapacityLens's exact visual DNA** — dark navy sidebar chro
 ## 2. Swatch Palette (`packages/shared/src/lib/color.ts`)
 
 Use this pinned palette from CapacityLens `packages/shared/src/lib/color.ts`
-at commit `1a4548051d378f472db9a9cc09db048061b680c4`. TimeLens uses
+at commit `1848256fff9e7885d0ca5f4e277fc465d8cdfe06`. TimeLens uses
 `FALLBACK_PRESET_COLOR = '#e65621'` for new companies and projects.
 Persisted colours must pass `isPresetColor`. The neutral colour is a display
 fallback only and is not a selectable swatch.
@@ -281,7 +281,7 @@ export function isPresetColor(value: unknown): value is string {
 
 - **Numbers:** Every duration (`1:30`, `00:47:12`), currency figure (`£21,500.00`), percentage (`86%`), and count MUST use `font-variant-numeric: tabular-nums` (`tabular-nums` in Tailwind).
 - **Layout grid:**
-  - Sidebar: `240px` fixed from `1024px`, with a sheet drawer on smaller screens.
+  - Use a `12rem` sidebar with a `3.5rem` collapsed icon rail and a navigation sheet through `767px`. Follow 05 for the initial desktop state.
   - Top toolbar: `48px` height (`bg-chrome-toolbar border-b border-chrome-toolbar-border`).
   - Filter / view bar: `44px` height (`bg-chrome-filterbar border-b border-chrome-filterbar-border`).
   - Page container: `max-w-[1200px] mx-auto px-6 py-5` (full-width for Week Grid up to `1360px`).
@@ -305,11 +305,11 @@ Use the mockup as a visual guide to hierarchy, density, badge semantics and chro
 
 ---
 
-## 5. Paraglide i18n Key Conventions & Exact Empty-State Copy (`apps/frontend/messages/en.json`)
+## 5. Paraglide i18n Key Conventions & Exact Empty-State Copy (`packages/i18n/messages/en.json`)
 
 Select empty-state copy by current permissions and viewing mode. Offer creation instructions only when the corresponding action is available. When approvals are disabled, describe eligibility without requiring approval. Show the read-only Track copy during masquerade or when viewing another member.
 
-Every UI string MUST live in `messages/en.json` under `<domain>_<element>` snake_case keys (zero hardcoded user-facing copy in `.tsx` files; zero forbidden synonyms from `specs/terminology.md`):
+Use `<domain>_<element>` snake_case keys in this catalogue for all UI strings, including loading and no-script copy. Import typed messages through the frontend i18n module or `@timelens/i18n/messages` for initial HTML on the server. Keep user-facing copy out of `.tsx` literals and follow `specs/terminology.md`.
 
 | Key | Exact British English Copy |
 | --- | --- |
@@ -342,7 +342,7 @@ background. Verify text contrast of at least 4.5:1 for normal text and 3:1
 for essential control boundaries and focus indicators against adjacent colours.
 Do not rely on colour alone for status, errors or selection.
 
-Apply `data-theme` on the root from the system colour preference and update it when the preference changes. Check the actual rendered controls in both themes. Verify keyboard focus,
+Set `data-theme` on the root to the resolved light or dark theme. Use Light by default. Follow changes to the device colour preference only when System is selected. Check the actual rendered controls in both themes. Verify keyboard focus,
 labelled errors, dialog focus return and the week grid at narrow widths.
 Use the accessibility checks in Doc 06 alongside keyboard and screen-reader
 journeys. Keep the table horizontally scrollable with an accessible label.
