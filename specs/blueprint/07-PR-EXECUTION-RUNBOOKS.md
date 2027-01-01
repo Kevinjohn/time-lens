@@ -2,11 +2,26 @@
 
 The first five changes end with a colleague recording time on a real project. Add further workflows to that working installation. The 21 PRs below are review boundaries. Follow their dependencies, including the first consumer of each migration, route and check. Independent checks and preparation can run in parallel. Milestone versions label candidates and confer no publication authority.
 
+## Starting decisions and parallel work
+
+The [COE sequence](../LENS-COE-PLAN.md#cross-repository-sequence) limits initial upstream work to four assignments. CapacityLens can correct its parser dependency and verify authority independently of the Scoped Models fix. Removing its patch depends on the proven release. **None blocks 0.1.** Use released Soft Delete for verification upstream and as a runtime dependency in TimeLens. Further changes need the [specific reason for that repository](../LENS-COE-PLAN.md#next-only-when-justified).
+
+| When | Smallest TimeLens decision |
+| --- | --- |
+| Before 0.1 | Use the [recorded inputs](../LENS-COE-PLAN.md#before-starting-timelens) and the pinned source in 09. Recheck relevant drift only. |
+| 0.1 | Adapt the needed helpers locally. Prove a backend-free build without a tooling release or sibling checkout. |
+| 0.2–0.3 | Use Core Body Parser and the published account set. Follow [10](./10-OSS-ADOPTION.md) for one guard and one no-mail implementation. Require isolation and a real Soft Delete lifecycle before accepting persistence. Keep local scalar and proxy helpers unless a proven replacement removes them. |
+| 0.4–0.5 | Verify the selected guard on the actual models and finish the saved-time journey. Reconsider shared code only against real maintenance cost. |
+| 1.1–1.4 | Keep bounded list calls unless measured query counts and latency warrant a specific batch lookup. Use the supported pruning command. Prove transactional approval and one CSV writer at the first audit download. |
+| 2.1–4.4 | Reuse the writer and verify accounting, privacy, journeys, archives and documentation. No CapacityLens migration, shared platform, intake work or package 1.0 release is required. |
+
 ## How to execute a change
 
+- Give each assignment one observable result, the affected modules, exclusions and evidence that ends it. Split a large review boundary into smaller tasks where useful, keeping a transaction and its failure cases together. For 0.2, establish boot and migration, verify isolation, then prove sole owner, first company and colleague admission with their interruption cases. Keep the complete checks below.
+- Implement one supported path. Stop when the consumer succeeds and relevant refusals and recovery work. Report unrelated findings separately. An optional package release alone creates no adoption task.
 - Start from the agreed base with the Node baseline and pnpm pin in [01](./01-MONOREPO-AND-OSS-PACKAGES.md) and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`. Use a focused branch, for example `feat/pr-0-5-day-entries`. Keep the worktree and unrelated changes intact.
 - Read [00](./00-INDEX-AND-RULES.md) and the owning references. Pair 04 with 11 for every route, 05 with 08 for UI and 06 with each change’s evidence. Follow the [COE execution order](../LENS-COE-PLAN.md#execution-order) and consult the CapacityLens source inventory in 09 §1 when porting. Verify package use against 10.
-- Run `pnpm install` and review the lockfile when dependencies change. Verify reproducibility with `pnpm install --frozen-lockfile` in a clean checkout. Use the available checks below and the relevant consumer tests. Treat missing required suites and skipped journeys as missing evidence.
+- Run `pnpm install` and review the lockfile when dependencies change. Check `pnpm peers check --lockfile-only` against the strict workspace settings. Verify reproducibility with `pnpm install --frozen-lockfile` in a clean checkout. Use the available checks below and the relevant consumer tests. Treat missing required suites and skipped journeys as missing evidence.
 - Use signed-off commits, a reviewed pull request and the tested commit ID. Report unresolved risks and any discrepancy with the target. Obtain explicit consent before merging. Do not tag or publish a milestone as part of implementation.
 
 ### Checks as the workspace grows
@@ -20,18 +35,20 @@ The first five changes end with a colleague recording time on a real project. Ad
 | 1.3 | Add `pnpm run docs:build` and navigation checks. Keep `pnpm run gate:static` and `pnpm run gate` aligned with the active workspaces. |
 | 4.1–4.4 | Add the browser matrix, then `pnpm run packaging:release:test`, then `pnpm run docs:stories:check`. Run `pnpm run gate:all` when all its inputs exist. |
 
-01 shows the final manifests. Enable commands, paths, CI jobs and hooks when their inputs exist. Use the validation and fallback rules in 06 §5. No phase depends on a later migration, a fabricated response, a dormant command or tests for a future screen.
+01 shows the final manifests. Enable commands, paths, CI jobs and hooks when their inputs exist. Use the validation and fallback rules in 06 §5.3. No phase depends on a later migration, a fabricated response, a dormant command or tests for a future screen.
 
 ## Milestone 0 — First saved time · 0.1.0-alpha.1
 
 ### PR 0.1 — Workspace, checks and shared essentials
 
 - Establish licensing, README, Node pin, workspace, root, tooling, i18n and shared manifests, TypeScript, Turbo, formatting, lint and the tooling helpers. Copy the two marked seeds from 00. Start with an empty list of checker exceptions and `scripts/maintenance/dco-ratifications.json` containing `{}`. Start the applicable validation, static analysis and DCO range checks.
+- Keep the Node assertion, port and process helpers in `packages/tooling` with testable claim ownership. Supply local paths, command names, environment keys and non-overlapping ranges from the launchers. Exercise a clean checkout without backend imports, concurrent lanes and failure cleanup.
 - Create the English catalogue with the first loading and no-script messages. Check typed message and locale exports. Derive the supported company language from the generated runtime. Build the shared role and permission helpers and date conventions in 02. Add other pure calculations with their first consumers. Verify the convention checker, a rejected compound and a missing sign-off on isolated fixtures. Do not create a shared HTTP interface library.
 
 ### PR 0.2 — Trusted setup, sign-in and invitation API
 
-- Use 01, 03, 04 §4 and 09 §2. Add the backend, boot entries, providers and package migrations, `001–027` inclusive. Verify the eleven locked artefacts, bundled SQLite version and backup path. Check the resolved dependency graph and boot the installed providers with the composed models in 03. Confirm one runtime instance each of Account Kit, Lucid and Lucid Soft Delete. Enable generated schemas, strict columns and company-scoped models. Port the HTTP server wiring and migration checks from 09. Activate the scoped TST-15 entry and tracked test environment. Check public readiness without creating a session and fail-closed production boot.
+- Use 01, 03, 04 §4 and 09 §2. Add the backend, boot entries, providers and package migrations, `001–027` inclusive. Verify the eleven baseline artefacts plus any qualified additions, bundled SQLite version and backup path. Check the resolved dependency graph and boot the installed providers with the composed models in 03. Confirm one runtime instance each of Account Kit, Lucid and Lucid Soft Delete. Enable generated schemas, strict columns and company-scoped models. Port the HTTP server wiring and migration checks from 09. Activate the scoped TST-15 entry and tracked test environment. Check public readiness without creating a session and fail-closed production boot.
+- Choose the implementation in 03 against the 06 test-only generated model. Keep the CapacityLens scope patch out of TimeLens. Require clean peers and a real composed lifecycle. Use isolated no-mail capture unless 10’s optional Kit upgrade is justified and proven. Verify lost-link recovery, rotation, secrecy and simultaneous issuers with no SMTP.
 - Deliver operator bootstrap, the guarded no-mail reset command, the first-company transaction through `InstallationCompanyService` with five common tasks, real sessions, Origin Guard, account gates, scoped membership, invitations, audit recording and revision writes. Keep public applications disabled until 1.4.
 - Exercise competing operators, interrupted and repeated setup, no-mail links, revoked inviter authority, rollback, scoped foreign keys and package session revocation. Use two companies below the installation boundary to verify scoped and unscoped queries. Test `app:upgrade` on fresh and older files, startup refusal on pending migrations and a separate restore target. Exercise actual HTTP requests, including request IDs, body-only credentials, origin refusals and stateless readiness.
 
@@ -69,8 +86,8 @@ The first five changes end with a colleague recording time on a real project. Ad
 
 ### PR 1.4 — Account administration and support
 
-- Complete membership and profile management, credential changes, settings, diagnostics, dismissals, orientation, invitations and optional mail-backed registration. Add the applicant request, approval and recoverable provisioning, ownership transfer, direct password confirmation, View as member and audit list/CSV. Use the real transaction and callbacks in 09. Add the isolated test mailbox.
-- Exercise `ownership_concurrency.spec.ts`, `masquerade_concurrency.spec.ts` and `access_invariants.spec.ts`. Verify sole ownership, expired and reused proofs, sign-out everywhere, permission loss, approval interruptions, sensitive reads and recovery from viewing. Check CSV quoting, projection and formula protection.
+- Add the isolated test mailbox, optional registration and live eligibility checks first. Implement explicit applications and the single approval transaction in 09. Recover existing missing grants separately. Complete membership and profile management, credential changes, settings, invitations, ownership transfer and direct password confirmation. Then add View as member, pruning, diagnostics, dismissals, orientation and audit list/CSV.
+- Exercise `ownership_concurrency.spec.ts`, `masquerade_concurrency.spec.ts` and `access_invariants.spec.ts`. Verify sole ownership, expired and reused proofs, sign-out everywhere, permission loss, approval interruptions, sensitive reads and recovery from viewing. Require full grant rollback, inert bootstrap, identity-wide revocation checks and the 06 recovery cases. Qualify one server writer against 02 and 10 before the first audit download. Use the local encoder until a published writer preserves both numeric and text fixtures.
 
 ## Milestone 2 — Budget visibility and review · 0.1.0-alpha.3
 
@@ -94,11 +111,11 @@ Add submission and withdrawal, returned notes, lock explanations, pending badge,
 
 ### PR 3.1 — Time report and CSV
 
-Add the time report API, filters, `member-options?purpose=report` and CSV. Add billed filters with 3.2. Verify authorised totals, day and date boundaries, private projections, formula fixtures and cancellation. Evaluate a released spreadsheet writer only under 10 §3.
+Add the time report API, filters, `member-options?purpose=report` and CSV. Add billed filters with 3.2. Verify authorised totals, day and date boundaries, private projections, formula fixtures and cancellation. Reuse the writer chosen at 1.4. Requalify under 10 §3 only when the writer changes.
 
 ### PR 3.2 — Billing batches and void
 
-- Add `034–035`, including the entry links and immutable lines in 03. Add unbilled reads, billing filters, preview, issue, list, detail, CSV and confirmed void. Apply 12 §2 to eligibility, comparison, receipts and reissue. Integrate entry and approved-week locks.
+- Add `034–035`, including the entry links and immutable lines in 03. Add unbilled reads, billing filters, preview, issue, list, detail, CSV and confirmed void. Apply 12 §2 to eligibility, comparison, receipts and reissue. Integrate entry and approved-week locks. Reuse the same CSV writer and test frozen amounts with current labels.
 - Run `billing_batch_concurrency.spec.ts`, `billing_invariants.spec.ts` and the billed-week tests. Check overlapping selections, changed settings, unrelated timers, 5,000 IDs, proof rollback, archived references and the void and reissue totals in 09.
 
 ### PR 3.3 — Reporting and billing UI

@@ -4,7 +4,7 @@ This is the plan for the first self-hosted beta. The documents describe target b
 
 ## 1. Reading guide
 
-Use the [Lens COE plan](../LENS-COE-PLAN.md) for the CapacityLens comparison, reuse decisions and corrections by milestone. Apply its explicit amendments to the owning contracts before building the affected slice. Keep the existing delivery order and local fallbacks.
+Use the [Lens COE plan](../LENS-COE-PLAN.md) for the CapacityLens comparison, reuse decisions and corrections by milestone. Apply its explicit amendments to the owning contracts before building the affected slice. The [four upstream assignments](../LENS-COE-PLAN.md#cross-repository-sequence) are independent of starting 0.1. The [remaining repository decisions](../LENS-COE-PLAN.md#next-only-when-justified) describe when to reconsider reuse. At each first use select one supported implementation and prove the required behaviour.
 
 Start with the assigned change in [07](./07-PR-EXECUTION-RUNBOOKS.md). The first milestone ends with an owner inviting a colleague who can log time on a real project and find the saved entry again after a reload. The runbook gives dependencies and evidence for each change. Use the documents below for their respective contracts. Resolve discrepancies in the owning contract and its consumers in the same change.
 
@@ -48,7 +48,7 @@ TimeLens answers “Where did the hours go, and what’s left on the budget?” 
 
 ## Architectural choices
 
-Reuse the account, membership, isolation and operator patterns proven in CapacityLens. Keep explicit company boundaries even on a single-company installation so the same checks work across products. Use the AdonisJS packages in real workflows with consumer tests. Introduce a new dependency only where its supported behaviour removes a concrete problem. Keep the two applications independently installable.
+Start with CapacityLens’s account, membership, isolation and operator patterns. Keep session reads free of membership writes. Commit a new applicant’s approval and grant together. Keep explicit company boundaries even on a single-company installation so the same checks work across products. Use the AdonisJS packages in real workflows with consumer tests. Introduce a new dependency only where its supported behaviour removes a concrete problem. Keep the two applications independently installable.
 
 ## Beta boundaries
 
@@ -70,7 +70,7 @@ Reuse the account, membership, isolation and operator patterns proven in Capacit
 
 ## AdonisJS framework departures
 
-1. Company-owned product models reject unscoped reads and missing or changed company IDs. Explicitly authorise and scope bulk operations in the caller’s transaction because model hooks do not cover them.
+1. Company-owned product models reject unscoped reads and missing or changed company IDs. Explicitly authorise and scope bulk operations in the caller’s transaction and test unscoped plain-object reads, OR conditions and bulk writes. Use one scope guard and the real Soft Delete lifecycle.
 2. Keep canonical UTC timestamps with milliseconds and calendar dates through Lucid Checked Columns. Use checked SQLite flags and the Soft Delete mixin’s UTC-mapped `deletedAt` for archived rows.
 3. Origin Guard enforces CSRF protection using the public and allowed origins and same-origin fetch metadata. Disable Shield’s token mechanism and retain its security headers.
 4. Middleware checks membership early. Access Control checks live permissions again inside the owning transaction, including package callbacks. Do not duplicate those rules in Bouncer policies.

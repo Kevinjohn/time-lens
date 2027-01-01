@@ -29,6 +29,14 @@ and booleans. Server validation remains authoritative.
   For acceptance, `accepted: true, signInRequired: true` leads to sign-in.
   None of these 202 responses carries an invitation link. An ordinary
   invitation and a bootstrap invitation lead to different setup states.
+- A fresh applicant approval returns `200 { decision: "approved", provisioning: "complete" }`
+  only after the decision and grant commit together. The `provisioningPending`
+  bootstrap flag describes a pre-existing approved applicant missing a grant.
+  Never infer that state from an approval error or a lost response.
+  `E_ADMISSION_POST_COMMIT` confirms a saved change with a failed follow-up.
+- Only a real signed-in session may receive `masquerade: { context: string, expiresAt: string | null }`
+  alongside the bootstrap `E_MULTIPLE_COMPANIES` error. Omit all other bootstrap
+  fields. Account-wide stop returns 204. Refresh the current session separately.
 - On timer start, switch, stop and start on entry creation, `activeTimer`
   is the current authorised timer or null and `serverNowUtc` is the sample
   time. Keep that live observation distinct from the original operation's

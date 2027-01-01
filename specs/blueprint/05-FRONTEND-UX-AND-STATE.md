@@ -36,7 +36,10 @@ distinguish `signed_out`, `unverified`, `pending`, `denied` and `admitted`.
 Route signed-out users to `/sign-in`, unverified users to verification and
 pending users to `/admission-pending`. Denied or suspended accounts see an
 access message with sign-out and retry, without redirecting between sign-in
-and Track. Offer `/setup` only when `setupAllowed` is true. Establish the operator with `node ace timelens:bootstrap-owner <email>` and the privately shared single-use invitation. Account Kit verifies the address before the sole admitted operator creates the company. Never offer public ownership or an SMTP-dependent bootstrap link. Respect `openSignUpAllowed` and
+and Track. Direct a suspended member to ask an owner or admin to restore
+access. Never suggest another invitation for an existing account. While
+bootstrap is pending, show loading without flashing a denial or private data.
+Match the page title to the visible state. Offer `/setup` only when `setupAllowed` is true. Establish the operator with `node ace timelens:bootstrap-owner <email>` and the privately shared single-use invitation. Account Kit verifies the address before the sole admitted operator creates the company. Never offer public ownership or an SMTP-dependent bootstrap link. Respect `openSignUpAllowed` and
 `mailConfigured` from bootstrap. Consume token fragments once, remove them
 from the address bar with history replacement, and show invalid or expired
 links with a recovery path.
@@ -55,6 +58,12 @@ of the operator account. Revalidate bootstrap on a stream close and while
 viewing on focus, expiry and the fallback interval. A mode change discards
 the old identity’s cache and pending results before rendering again.
 
+Use `POST /account/masquerade/stop` with the current observed context.
+On 204 clear viewed data and fetch bootstrap. If bootstrap reports multiple
+companies, block the product, show the operator guidance and use only the
+real session’s limited control context for Stop and sign-out. Do not display
+a target name. A changed context always requires a fresh, deliberate stop.
+
 For verified, eligible applicants awaiting admission, show **Request access**
 until `admissionRequested` is true. Send `POST /account/request-admission`,
 then show the waiting state with a refresh action. After an interruption,
@@ -63,13 +72,28 @@ an application. Declined and suspended accounts cannot reapply this way.
 
 When `provisioningPending` is true, explain that approval is complete and
 offer **Finish joining** on the pending page. Send `POST /account/provision-membership`
-and refresh bootstrap. The approver sees the 202 pending outcome separately
-from completion and does not repeat the decision. Never send an approved account without an active membership to Track.
+and refresh bootstrap. This remains available for existing interrupted decisions.
+If automatic grant recovery fails after successful sign-in, keep the session
+and refresh bootstrap. Offer **Finish joining** only while still eligible and
+missing a grant. If status cannot be read, offer a status refresh and keep
+company content hidden. Never repeat sign-in to retry provisioning.
+Fresh approvals provision in the same transaction. A failed transactional
+approval leaves the application undecided. Refresh before retrying. If the response is uncertain or
+a follow-up fails, refresh the list or bootstrap to establish
+the current state before offering another decision. Never send an approved
+account without an active membership to Track. For `E_ADMISSION_POST_COMMIT`
+explain that the change was saved but follow-up failed. Do not repeat it.
+
 If mail is unavailable, hide open registration and self-service mail actions
 and explain how to contact the operator for access or recovery. A one-time
 invitation creates a new account. Existing users sign in instead. After a lost
 invitation or admission response, reload its list before offering another
-action. Resending replaces the previous link.
+action. Resending replaces the previous link. Use the no-mail path only when SMTP is unavailable.
+Show the link once to the authorised issuer for private sharing. Manual
+delivery suppresses automatic mail for that operation. For a committed
+delivery failure, offer an explicit resend. For an uncertain outcome, refresh
+the list and reconcile before offering another action. Never recover a link
+from the list or retain it in a cache, log or notification.
 
 Optional public sign-up collects full name and email. The address holder sets the password when verifying the email. Show this flow only when open registration is enabled.
 
@@ -93,7 +117,7 @@ Generate the Tuyau client types from the backend using the CapacityLens codegen 
 ## 2. Shell, Navigation, Timer Pill & Keyboard Shortcuts
 
 ### 2.1 AppShell Layout (`AppShell.tsx`)
-1. **MasqueradeBanner** (top full-width sticky amber strip, rendered only when viewing): shows *"Viewing as <Member Name> (<Role>) — read-only · <mm:ss> left"* using authoritative bootstrap context, with **Stop viewing as**. There is no extension action. Refresh bootstrap on expiry or context conflict.
+1. **MasqueradeBanner** (top full-width sticky amber strip, rendered only when viewing): shows `Viewing as {name} ({role}) — read-only · {mm:ss} left` using authoritative bootstrap context, with **Stop viewing**. There is no extension action. Refresh bootstrap on expiry or context conflict.
 2. **AppSidebar** (12rem expanded, 3.5rem icon rail, mobile sheet through 767px):
    - Top brand header: TimeLens logo + Company name
    - Group *Work*: **Track** (`/track`), **Approvals** (`/approvals`, `manager`+, shows pending integer badge), **Projects** (`/projects`), **Reports** (`/reports`, `manager`+)

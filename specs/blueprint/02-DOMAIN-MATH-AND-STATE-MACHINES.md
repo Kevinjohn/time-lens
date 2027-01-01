@@ -517,24 +517,19 @@ Week keys are derived from the fixed week start and the entry's calendar date.
 | 16 | **Concurrent timer starts (2 tabs or double-click)** | Serialised by DB transaction + partial unique index `idx_time_entries_single_running_timer` + `request-deduplication`. Distinct starts switch in commit order, leaving exactly one running timer. A matching retry identifies the committed operation without switching again. Refresh current timer state. |
 | 17 | **Sending a fixed setup field to `PATCH /settings`** | Reject `weekStartsOn`, `timezone` or `currencyCode` with `422 E_VALIDATION_ERROR`, even before the first entry. |
 | 18 | **Admin editing another member's unlocked entry** | Allowed for `admin`/`owner` on draft/returned unbilled entries; writes transactional `audit_events` (`time_entry.admin_updated` / `time_entry.admin_deleted`) with `actorId` and `subject: { type: 'time_entry', id }`. |
-| 19 | **CSV formula injection** | Every CSV cell starting with tab or carriage return, or whose trimmed string starts with `=`, `+`, `-`, or `@`, is prefixed with a single quote `'` before RFC-4180 quoting (`packages/shared/src/lib/csv.ts`). |
+| 19 | **CSV formula injection** | Use the text and typed-number rules below at the server’s single CSV writer. |
 | 20 | **Read-only masquerade on Track / Timer / Approvals** | The server blocks product mutations and sensitive reads while masquerading with `403 E_MASQUERADE_ACTION_BLOCKED` and `blockedBy` of `view_only`, `sensitive` or `mutation_not_allowed`. Sensitive routes include events, approvals, reports, billing, audit, members, invitations, admissions and diagnostics. Control stop remains available to the real session. Frontend disables write controls while `accessGrant.isMasquerading === true`. |
 
 ### CSV cell formatting
 
-```ts
-/** Neutralise spreadsheet formulas before RFC 4180 quoting. */
-export function formatCsvCell(value: string): string {
-  const startsWithFormula = /^[\s\u0000-\u001f]*[=+\-@]/.test(value)
-  const startsWithControl = /^[\t\r]/.test(value)
-  const safe = startsWithFormula || startsWithControl ? "'" + value : value
-  return /[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe
-}
-```
+Choose the writer once at the first audit download in 1.4, using [10](./10-OSS-ADOPTION.md) and [04 §8](./04-API-CONTRACTS-AND-ERRORS.md#8-audit-and-csv). Reuse it for reports and billing. The server projects and types the authorised columns first. A text field remains text even if it resembles a number. Only already validated numeric fields can bypass text escaping. Never infer the type by parsing user input.
 
-Use this example only for the local encoder fallback. Qualify one server writer
-at 1.4 using the [COE export criteria](../LENS-COE-PLAN.md#dependencies-and-models).
-Use UTF-8 without a BOM. Round-trip `Zoë` and `李` through a UTF-8 reader and
-verify the first header has no extra character. Test formula prefixes
-after whitespace and control characters, leading tab and carriage return, commas,
-quotes, multiline text and ordinary text. Join cells with commas and rows with CRLF.
+| Fixture | Required CSV field before row assembly |
+| --- | --- |
+| Validated numeric `-12` | `-12` |
+| Text `-12` or `=1+1` | `'-12` or `'=1+1` |
+| Text starting with tab, CR or LF, or a formula marker after whitespace, control or format characters | Prefix one apostrophe to the original text, then apply CSV quoting. Include `= + - @` and `＝ ＋ － ＠`. |
+| Text `Zoë, "李"` | `"Zoë, ""李"""` |
+| Ordinary text, including an existing protective apostrophe | Keep it unchanged except for necessary CSV quoting. |
+
+Use commas and CRLF, UTF-8 without a BOM and the exact headers from 04. Check multiline fields and the first header byte. Verify `Zoë` and `李` survive a UTF-8 reader. If a candidate writer fails a fixture, use one local server encoder. Never pre-escape a value and then send it through another formula handler.
