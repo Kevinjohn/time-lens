@@ -40,13 +40,17 @@ minimumReleaseAgeExclude:
   - '@kevinjohn/*'
 ```
 
-Use the [CapacityLens lockfile](https://github.com/Kevinjohn/capacitylens/blob/6ee2980d98d4fbc591a3d4ae8826cc145ac2c34c/pnpm-lock.yaml) and all six manifests at the revision in 09 as the starting dependency profile. Match each workspace’s direct runtime and development dependencies, including the workspace links under `@timelens`. Preserve TimeLens’s own version, scripts and exports. The two additional backend dependencies are Audit Log and Lucid Soft Delete.
+Use the [CapacityLens lockfile](https://github.com/Kevinjohn/capacitylens/blob/8240a1739ec6586b9bbb59f633d4c3104e1e44d5/pnpm-lock.yaml) and all six manifests at the revision in 09 as the starting dependency profile. Match each workspace’s direct runtime and development dependencies, including the workspace links under `@timelens`. Preserve TimeLens’s own version, scripts and exports. Lucid Soft Delete is the only additional backend package.
 
-The pinned reference has 124 direct declarations across six manifests. Keep 120 name and version pairs after workspace renaming. Of these, 119 keep their existing dependency section. The backend imports the tooling runtime check at startup, so move `@timelens/tooling` from development to production dependencies. Drop the direct development dependency on `@adonisjs/bodyparser` and exclude the three conditional or deferred packages below. Add Audit Log and Lucid Soft Delete for 122 declarations. The [reference root](https://github.com/Kevinjohn/capacitylens/blob/6ee2980d98d4fbc591a3d4ae8826cc145ac2c34c/package.json) still pins pnpm 11.23.0. TimeLens targets the [11.29.1 update](https://github.com/Kevinjohn/capacitylens/pull/2998) independently.
+CapacityLens has 122 direct declarations across six manifests. TimeLens plans 121. After workspace renaming, all 120 common names have the same version or reference. Of these, 119 also keep the same dependency section. The backend loads `@timelens/tooling` at startup, so keep it in production. Omit Simple Spreadsheet and Upload Guard because there is no intake workflow. Use one local writer for the first audit export per 10.
 
-On each workspace’s first install, compare direct resolutions against the corresponding CapacityLens lockfile importer. Keep the nine shared release URLs and integrity values together. The reference also uses Lucid Scoped Models 0.1.2, Simple Spreadsheet 0.2.1 and Upload Guard 0.1.2. At 0.2 choose the strengthened local guard in 03 unless a released Scoped Models version passes the unpatched CapacityLens suite and 03’s checks with real Soft Delete. Leave the patch out of TimeLens. Consider Spreadsheet only at the first export in 1.4 and defer Upload Guard until a concrete upload flow exists. Verify all eleven release assets against the published digests in 10. Check the peers of all eleven packages, including the Account Kit 0.18.1 peer shared by Access Control, Admission, password confirmation and Masquerade. Review differences from the reference graph before committing TimeLens’s generated `pnpm-lock.yaml`. Run `pnpm peers check --lockfile-only` after resolution and in CI alongside `pnpm install --frozen-lockfile`. Revisit the manifests, lockfile, release URLs and consumer tests together on upgrades.
+Use the release URLs already merged in CapacityLens [#3017](https://github.com/Kevinjohn/capacitylens/pull/3017) for the five account packages, Origin Guard and Request Deduplication. Audit Log is also shared following [#3016](https://github.com/Kevinjohn/capacitylens/pull/3016). See [10](./10-OSS-ADOPTION.md#account-package-upgrade-order) for the application work still open in CapacityLens. TimeLens owns its lockfile and verifies each behaviour at first use.
 
-Use the Core 7.6.0 `@adonisjs/core/bodyparser_middleware` export for the middleware and `ReturnType<typeof defineConfig>` from `@adonisjs/core/bodyparser` when a configuration type is needed. The direct bodyparser dependency in the reference introduces an unsatisfied HTTP Server peer in the strict lockfile check through its type imports. Add a direct HTTP Server dependency only if a real consumer requires it and the strict peer check proves the resulting graph.
+The twelve release assets in 10 include Scoped Models 0.1.4 as the first choice to test at 0.2. CapacityLens uses it unpatched. Accept it only after 03’s real Soft Delete checks. If it fails, remove that dependency and its lock entry and qualify the single local guard instead. Never copy a patch or ship parallel guards.
+
+At each workspace’s first install compare its direct resolutions with the CapacityLens lockfile importer. Verify release digests against downloaded bytes and check all peers, including the exact Account Kit 0.19.0 peer shared by Access Control, Admission, password confirmation and Masquerade. Review differences before committing the generated `pnpm-lock.yaml`. Run `pnpm peers check --lockfile-only` after resolution and in CI alongside `pnpm install --frozen-lockfile`. Revisit the manifests, lockfile, release URLs and consumer tests together on upgrades.
+
+Use Core 7.6.0’s `@adonisjs/core/bodyparser_middleware` and `ReturnType<typeof defineConfig>` from `@adonisjs/core/bodyparser` as in [CapacityLens #3008](https://github.com/Kevinjohn/capacitylens/pull/3008). No direct parser dependency or larger import limit is needed.
 
 Use `@types/node` `~26.6.2` in the backend and `^24.19.2` in the root, frontend and shared package, as in CapacityLens. Keep the Node 24 runtime floor and exercise the backend on it. Newer declarations alone cannot establish runtime compatibility.
 
@@ -263,7 +267,7 @@ missing development defaults for `NODE_ENV`, `HOST`, `PORT`, `LOG_LEVEL`, `APP_K
 apply these defaults to a running production server. Build verification supplies a
 valid HTTPS public origin when exercising production posture.
 
-### 1.5 `apps/backend/package.json` (All 11 `oss-adonisjs-*` Packages Pinned)
+### 1.5 `apps/backend/package.json` (12 planned `oss-adonisjs-*` packages)
 ```json
 {
   "name": "@timelens/backend",
@@ -321,17 +325,18 @@ valid HTTPS public origin when exercising production posture.
     "@adonisjs/session": "8.3.0",
     "@adonisjs/shield": "9.0.0",
     "@adonisjs/static": "2.0.1",
-    "@kevinjohn/adonisjs-access-control": "https://github.com/Kevinjohn/oss-adonisjs-access-control/releases/download/v0.11.1/kevinjohn-adonisjs-access-control-0.11.1.tgz",
-    "@kevinjohn/adonisjs-account-admission": "https://github.com/Kevinjohn/oss-adonisjs-account-admission/releases/download/v0.12.0/kevinjohn-adonisjs-account-admission-0.12.0.tgz",
-    "@kevinjohn/adonisjs-account-kit": "https://github.com/Kevinjohn/oss-adonisjs-account-kit/releases/download/v0.18.1/kevinjohn-adonisjs-account-kit-0.18.1.tgz",
-    "@kevinjohn/adonisjs-audit-log": "https://github.com/Kevinjohn/oss-adonisjs-audit-log/releases/download/v0.2.6/kevinjohn-adonisjs-audit-log-0.2.6.tgz",
-    "@kevinjohn/adonisjs-confirm-action-with-password": "https://github.com/Kevinjohn/oss-adonisjs-confirm-action-with-password/releases/download/v0.13.5/kevinjohn-adonisjs-confirm-action-with-password-0.13.5.tgz",
-    "@kevinjohn/adonisjs-lucid-checked-columns": "https://github.com/Kevinjohn/oss-adonisjs-lucid-checked-columns/releases/download/v0.7.7/kevinjohn-adonisjs-lucid-checked-columns-0.7.7.tgz",
-    "@kevinjohn/adonisjs-lucid-soft-delete": "https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.9.7/kevinjohn-adonisjs-lucid-soft-delete-0.9.7.tgz",
-    "@kevinjohn/adonisjs-masquerade": "https://github.com/Kevinjohn/oss-adonisjs-masquerade/releases/download/v0.14.0/kevinjohn-adonisjs-masquerade-0.14.0.tgz",
-    "@kevinjohn/adonisjs-origin-guard": "https://github.com/Kevinjohn/oss-adonisjs-origin-guard/releases/download/v0.8.6/kevinjohn-adonisjs-origin-guard-0.8.6.tgz",
-    "@kevinjohn/adonisjs-request-deduplication": "https://github.com/Kevinjohn/oss-adonisjs-duplicate-request-guard/releases/download/v0.11.5/kevinjohn-adonisjs-request-deduplication-0.11.5.tgz",
-    "@kevinjohn/adonisjs-sqlite-backup": "https://github.com/Kevinjohn/oss-adonisjs-sqlite-backup/releases/download/v0.11.5/kevinjohn-adonisjs-sqlite-backup-0.11.5.tgz",
+    "@kevinjohn/adonisjs-access-control": "https://github.com/Kevinjohn/oss-adonisjs-access-control/releases/download/v0.12.0/kevinjohn-adonisjs-access-control-0.12.0.tgz",
+    "@kevinjohn/adonisjs-account-admission": "https://github.com/Kevinjohn/oss-adonisjs-account-admission/releases/download/v0.13.0/kevinjohn-adonisjs-account-admission-0.13.0.tgz",
+    "@kevinjohn/adonisjs-account-kit": "https://github.com/Kevinjohn/oss-adonisjs-account-kit/releases/download/v0.19.0/kevinjohn-adonisjs-account-kit-0.19.0.tgz",
+    "@kevinjohn/adonisjs-audit-log": "https://github.com/Kevinjohn/oss-adonisjs-audit-log/releases/download/v0.2.7/kevinjohn-adonisjs-audit-log-0.2.7.tgz",
+    "@kevinjohn/adonisjs-confirm-action-with-password": "https://github.com/Kevinjohn/oss-adonisjs-confirm-action-with-password/releases/download/v0.14.0/kevinjohn-adonisjs-confirm-action-with-password-0.14.0.tgz",
+    "@kevinjohn/adonisjs-lucid-checked-columns": "https://github.com/Kevinjohn/oss-adonisjs-lucid-checked-columns/releases/download/v0.8.1/kevinjohn-adonisjs-lucid-checked-columns-0.8.1.tgz",
+    "@kevinjohn/adonisjs-lucid-scoped-models": "https://github.com/Kevinjohn/oss-adonisjs-lucid-scoped-models/releases/download/v0.1.4/kevinjohn-adonisjs-lucid-scoped-models-0.1.4.tgz",
+    "@kevinjohn/adonisjs-lucid-soft-delete": "https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.9.9/kevinjohn-adonisjs-lucid-soft-delete-0.9.9.tgz",
+    "@kevinjohn/adonisjs-masquerade": "https://github.com/Kevinjohn/oss-adonisjs-masquerade/releases/download/v0.15.3/kevinjohn-adonisjs-masquerade-0.15.3.tgz",
+    "@kevinjohn/adonisjs-origin-guard": "https://github.com/Kevinjohn/oss-adonisjs-origin-guard/releases/download/v0.10.0/kevinjohn-adonisjs-origin-guard-0.10.0.tgz",
+    "@kevinjohn/adonisjs-request-deduplication": "https://github.com/Kevinjohn/oss-adonisjs-duplicate-request-guard/releases/download/v0.12.0/kevinjohn-adonisjs-request-deduplication-0.12.0.tgz",
+    "@kevinjohn/adonisjs-sqlite-backup": "https://github.com/Kevinjohn/oss-adonisjs-sqlite-backup/releases/download/v0.11.7/kevinjohn-adonisjs-sqlite-backup-0.11.7.tgz",
     "@timelens/i18n": "workspace:*",
     "@timelens/shared": "workspace:*",
     "@timelens/tooling": "workspace:*",
@@ -339,7 +344,6 @@ valid HTTPS public origin when exercising production posture.
     "@vinejs/vine": "4.4.0",
     "better-sqlite3": "13.0.3",
     "luxon": "^3.7.2",
-    "proxy-addr": "^2.0.7",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
@@ -355,7 +359,6 @@ valid HTTPS public origin when exercising production posture.
     "@poppinss/ts-exec": "^1.5.2",
     "@types/luxon": "^3.7.6",
     "@types/node": "~26.6.2",
-    "@types/proxy-addr": "^2.0.3",
     "c8": "^12.0.0",
     "eslint": "~10.16.0",
     "hot-hook": "^1.0.0",
@@ -782,14 +785,12 @@ export default defineConfig({
   The default token placement is the URL fragment. Never log tokens or action links.
 - Supply all enabled capabilities' required notification callbacks using
   `createMailNotifications`. When mail is unconfigured, skip ordinary mail delivery.
-  For `invitationProvision`, use the singleton `timelens.invitation_link_capture` with
-  AsyncLocalStorage. Invitation issuance and rotation run inside its `capture` method,
-  returning the link once to the authorised caller. The callback records only into that
-  request's active slot. If no slot exists, warn without the URL. Keep this glue with
-  Account Kit 0.18.1. Only replace it with manual send and resend from
-  [Kit #1320](https://github.com/Kevinjohn/oss-adonisjs-account-kit/issues/1320) if the five-package upgrade in 10 is justified and proven
-  in CapacityLens. Remove capture and its binding together on adoption. Operator bootstrap prints its secret link to the trusted terminal
-  and requires no SMTP.
+  Keep the required `notify.invitationProvision` callback registered. Only when SMTP
+  is unconfigured, call `kit.invitations.send(input, { deliver: 'manual' })` or
+  `kit.invitations.resend(input, { deliver: 'manual' })` in the authorised company
+  service. Kit skips that callback and returns the link directly. With SMTP omit
+  the second argument, including on retry. Keep the choice off the wire.
+  Operator bootstrap uses the separate trusted terminal flow below.
 - Register users, authorization and invitation callbacks through the provider in 09.
   Register `onLifecycleNotification` with `fromAccountKitLifecycle` from
   `@kevinjohn/adonisjs-audit-log/adapters`. Dynamically import
@@ -802,7 +803,7 @@ export default defineConfig({
   `TIMELENS_ALLOWED_EMAIL_DOMAINS`, lower-case entries and include
   `domains: { allowed: domains }` only when nonempty. Set
   `approval: { required: true, authorize: { decide, list, filterList } }`.
-  TimeLens requires the optional Admission 0.12.0 `onApprovedTransaction` callback on `approve` for new applicant grants.
+  TimeLens requires the optional Admission 0.13.0 `onApprovedTransaction` callback on `approve` for new applicant grants.
   Write the company membership, profile, grant audit and revision with the supplied transaction
   so a failure rolls back the approval.
   Resolve `timelens.admission_rules` lazily and pass the package context,
@@ -827,6 +828,10 @@ export default defineConfig({
   `admission.eligibleDomain(email)` before calling
   `admission.operator.bootstrap({ email, role: 'owner' })`. The package
   atomically replaces the invitation and waiting approval for that email.
+  Print the returned link only to the trusted terminal after Admission confirms
+  the matching approval. If the result includes a `fault`, report a committed
+  invitation with a failed follow-up and exit nonzero without reissuing.
+  On `E_ADMISSION_BOOTSTRAP_APPROVAL_CHANGED`, print no link.
   `withInvitationEvidence` attaches the matching approval on acceptance.
   A lost or expired link can be replaced by rerunning the command for the
   same email before setup. If the account already accepted, direct it to
@@ -1012,9 +1017,7 @@ Call `configureNodeServer` on the Node HTTP server created by the Ignitor start
 callback. The preload only defines the helper. Apply the limits and request ID
 handling in 09 to every HTTP entry point.
 
-Validate proxy trust before listening. Unset, empty, `0` and `false` disable it.
-`1` and `true` trust loopback only. Accept explicit literal addresses and bounded
-CIDRs through `proxy-addr`. Reject malformed, wildcard and all-peer ranges.
+Validate `TIMELENS_TRUST_PROXY_HEADERS` before listening. Map unset, empty, `0` and `false` to `off`, and `1` and `true` to `loopback`. Pass other settings to Origin Guard’s `parseProxyTrust(value, key)`. Reject its parsed `private` result, including whitespace variants. Allow only `off`, `loopback` or explicit IP addresses and bounded CIDRs. Use `createTrustProxy(setting)` for AdonisJS `trustProxy`. Reject malformed, wildcard and all-peer ranges. Do not install a second parser.
 The local proxy terminates TLS and overwrites forwarded headers. Ignore forwarded
 addresses and protocols from untrusted peers. Exercise the native configuration
 through the proxy and directly as described in 06.

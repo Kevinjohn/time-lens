@@ -7,8 +7,8 @@ For each port, preserve the required behaviour and adapt only what the current
 slice consumes. Prefer a qualified package or an existing tested module
 where it meets the contract. Keep application policy and fixtures local.
 
-Read [CapacityLens at the pinned revision](https://github.com/Kevinjohn/capacitylens/tree/6ee2980d98d4fbc591a3d4ae8826cc145ac2c34c)
-(`6ee2980d98d4fbc591a3d4ae8826cc145ac2c34c`). With an existing checkout,
+Read [CapacityLens at the pinned revision](https://github.com/Kevinjohn/capacitylens/tree/8240a1739ec6586b9bbb59f633d4c3104e1e44d5)
+(`8240a1739ec6586b9bbb59f633d4c3104e1e44d5`). With an existing checkout,
 use `git -C ../floaty-v1 show <commit>:<path>`. If the checkout or commit
 is absent, use the linked tree or `gh api 'repos/Kevinjohn/capacitylens/contents/<path>?ref=<commit>' -H 'Accept: application/vnd.github.raw+json'`
 with the same revision. Leave the other worktree untouched. Record the source commit with
@@ -75,6 +75,7 @@ The native release uses SQLite in a single application process.
 - Adapt `config/{app,cors,origin_guard,public_origin,shield}.ts` and `start/env.ts`
   in `apps/backend`. Apply the origin, header and proxy rules from 01, including
   the TimeLens request headers and the narrower set of trusted proxy options.
+  Use Origin Guard’s parser and matcher with the 01 policy. Reject `private`.
 - Adapt `bin/server.ts` and `start/resource_limits.ts` together. Wire the
   configured Node server into the Ignitor HTTP start path. Strip incoming
   `X-Request-Id` before the framework generates and echoes its own ID. Set
@@ -88,14 +89,12 @@ The native release uses SQLite in a single application process.
   schema check and the command-specific exceptions in 01 §4.1. In particular,
   an empty database requires an upgrade before production can serve traffic.
   Report operator failures without leaking secrets.
-- Adapt `app/services/models/{scoped_model,scalar_column}.ts` and
-  `database/schema_rules.ts` with Lucid schema generation enabled in database
-  config. At 0.2 select one `withCompanyScope` implementation per 03.
-  Port the refusal cases from `tests/unit/company_isolation.spec.ts` and
-  `tests/functional/model_round_trip.spec.ts`. The pinned CapacityLens revision
-  patches Scoped Models 0.1.2. Use a proven unpatched release with real
-  Soft Delete or the strengthened local guard. Keep explicit predicates for
-  paths outside the builder.
+- Adapt `app/services/models/scoped_model.ts` and `database/schema_rules.ts` with
+  Lucid schema generation enabled. CapacityLens uses Scoped Models 0.1.4
+  unpatched. Port the refusal cases from `tests/unit/company_isolation.spec.ts`
+  and `tests/functional/model_round_trip.spec.ts`. Test the installed pair
+  with Soft Delete 0.9.9 per 03. Keep explicit predicates outside the builder
+  and the stricter TimeLens boolean mapping in 03.
 - Adapt `app/services/installation_company_service.ts` for installation
   discovery through the caller's transaction. Under the SQLite writer lock,
   setup checks for an existing company and creates the first company and owner
@@ -106,8 +105,7 @@ The native release uses SQLite in a single application process.
   Use this service wherever installation identity is required. Keep
   `timelens:bootstrap-owner` and `timelens:reset-link` as the operator commands.
 - Adapt `apps/backend/app/services/auth/{current_actor_service,authorization_service,masquerade_authority_service,masquerade_control_service,masquerade_mode_service,password_sign_in_service,session_service,user_projection,managed_guard,password_confirmation_service}.ts`
-  and `app/services/account_kit/{account_users,admission_rule_service,account_request_service}.ts`,
-  plus the invitation link capture service while required. At 1.4 use
+  and `app/services/account_kit/{account_users,admission_rule_service,account_request_service}.ts`. At 1.4 use
   `app/services/admission/admission_decision_service.ts` and
   `app/services/membership/admission_membership_service.ts` for the approval
   transaction pattern. Use TimeLens permissions and
@@ -118,7 +116,8 @@ The native release uses SQLite in a single application process.
   Port the exceptions actually imported by the adapted files, including
   identity authorization, membership lost, sign-in required, invalid credentials,
   validation refusal, idempotency conflict and Account Kit failure. Use the
-  04 error envelope.
+  04 error envelope. For browser hints adapt `app/services/auth/access_grant.ts`
+  with TimeLens permissions and the viewing allowlist.
 - Port `apps/frontend/src/components/ui/*` and
   `components/{MasqueradeBanner,CommandPalette}.tsx`,
   `lib/{cn,theme,shortcutFilters,displayPrefs}.ts`, `hooks/useIsMobile.ts`
@@ -161,8 +160,6 @@ The native release uses SQLite in a single application process.
 
 - In `register()` bind lazy `timelens.admission_rules`,
   `timelens.masquerade_authority` and `timelens.password_confirmation_rules`.
-  Only the baseline callback implementation needs the `timelens.invitation_link_capture`
-  singleton. It uses AsyncLocalStorage to isolate concurrent requests.
 - In `boot()` register factories with `AccountKitCallbackConfiguration` and
   `MasqueradeCallbackRegistration`. Resolve Kit-dependent services only when
   their callbacks run. Resolving them during Kit construction can deadlock
@@ -203,20 +200,20 @@ The native release uses SQLite in a single application process.
   recheck that sign-in through `currentInTransaction` and compare the
   actual invitation scope with the route. Bind the server-selected operation
   to the existing issuer context. For resend, check the locked recipient with
-  `admission.eligibleDomain(invitation.email)` in [both Kit permission reads](https://github.com/Kevinjohn/oss-adonisjs-account-kit/blob/v0.18.1/src/invitation_management.ts#L39-L128)
+  `admission.eligibleDomain(invitation.email)` in [both Kit permission reads](https://github.com/Kevinjohn/oss-adonisjs-account-kit/blob/v0.19.0/src/invitation_management.ts#L39-L128)
   through `authorize.manageInvitation` after checking issuer authority. Throw
   the product domain refusal before rotation. Keep revoke available even when
   the address no longer qualifies. Do not query the root connection
   from that callback. During acceptance check the original inviter’s current
   authority independently of the accepting user’s session.
-- Keep the 0.18.1 invitation link capture for the no-mail path. If the optional upgrade in 10
-  justifies adopting verified manual delivery, remove the capture
-  and binding and use that option only without SMTP. Allow authorised
-  `invitations.send` and `resend` to suppress automatic mail and return the
-  single link only to that authorised caller. Otherwise retain configured mail
-  delivery. Verify concurrent requests, rotation and token secrecy with and without SMTP.
-  Handle committed mail failure, capture failure and uncertain delivery
-  separately from an unproven outcome as in 04.
+- Use the Kit service calls in 01 for issue and resend after checking company
+  authority. Keep manual delivery out of managed endpoints and request input.
+  With SMTP unconfigured, project `{ invitation, url }` as the public invitation
+  and a one-time `invitationLink`. With configured mail use the normal invitation
+  projection alone. Never persist or log the URL or copy it into a list, audit
+  event or cache. Keep the required notification callback. No capture service
+  or request-local slot is needed. Distinguish 04’s confirmed delivery failure,
+  committed manual failure, uncertain mail delivery and unproven outcome.
 - After Access Control creates a company membership, create the TimeLens
   profile in the same `trx`. Set employment type to permanent, weekly
   capacity to 2,400 minutes and the default billable and cost rates to zero.
@@ -264,8 +261,10 @@ a membership or decision calls `POST /account/request-admission`. Pass the
 real web guard’s current sign-in to `admission.request(current)` outside any
 open transaction. The package records `requestedAt` once. Only those
 requests appear in `admission.list({ scope: companyId, status: 'pending', limit: 25, ... })`.
-Follow `nextCursor` to null even after short pages. GET bootstrap reads the
-record and never requests admission. Invitation recipients bypass this step.
+Admission uses the [Lucid adapter’s batched lookup](https://github.com/Kevinjohn/oss-adonisjs-account-kit/blob/v0.19.0/src/adapters/lucid.ts#L249-L263)
+in the supplied transaction. Follow `nextCursor` to null even after short
+or empty filtered pages. GET bootstrap reads the record and never requests
+admission. Invitation recipients bypass this step.
 
 **Deciding a request.** Pass the authorised route’s `scope: companyId` to
 `admission.list`, `approve` and `reject`. Scope supplies policy context.
@@ -275,6 +274,12 @@ supplied transaction to return only eligible pending applicants, preserving
 the package’s order and cursor. Include eligible open applicants who have
 no membership. Exclude the actor, existing or suspended members, invitation
 records and ineligible accounts.
+
+Only if repeated lookups are costly, use `admission.evaluateUsers(ids, trx)`
+for decisions or `memberships.listForUsers(ids, { status: 'all', trx })`
+for memberships. Missing accounts have no evaluation. An empty membership
+array means no memberships. Preserve the intended scope and include suspended
+members in the exclusion. Keep locked single-subject checks on writes.
 
 For lists and explicit decisions pass the real actor ID,
 `credential: 'live'` and a `current({ trx })` callback that verifies
@@ -293,8 +298,8 @@ also runs for inviter approval with the invitation’s scope, so keep the
 explicit-request condition in the live callback. Leave transaction ownership
 to the package.
 
-Account Admission owns approval. At 1.4 use the compatible released
-package set verified in CapacityLens at the pinned snapshot. Use
+Account Admission owns approval. At 1.4 use the released set in 10.
+The pinned CapacityLens service illustrates the transaction boundary. Use
 `onApprovedTransaction({ actor, subject, record, scope, trx })` after the
 approval write and before commit. Recheck the live approver, subject
 eligibility, domain, admission, sole installation company and intended
@@ -304,7 +309,7 @@ the default permanent profile with 2,400 weekly minutes and zero rates,
 record the grant through the membership hook and advance the company revision
 together. Keep the callback database-only. Throw on failure so approval,
 grant, profile, audit and revision roll back together. Publish once after
-commit. Return 200 only after commit. Handle [confirmed post-commit failures](https://github.com/Kevinjohn/oss-adonisjs-account-admission/blob/v0.12.0/src/notifications.ts)
+commit. Return 200 only after commit. Handle [confirmed post-commit failures](https://github.com/Kevinjohn/oss-adonisjs-account-admission/blob/v0.13.0/src/notifications.ts)
 at the operation boundary. Preserve `E_ADMISSION_POST_COMMIT` per 04 and
 the committed grant’s revision hint. Reconcile from current state without
 repeating the decision. Never emit from a retried transaction attempt.
@@ -343,6 +348,8 @@ and uncertain responses independently of transaction failure.
   effective guard before opening `accountKit.authentication.withCurrent`.
   The method owns the transaction and verifies the session and credential
   revision. Pass its `trx` to every query and package operation.
+  `admission.withAdmitted` opens `withCurrent` itself. Never nest it here or
+  use it for bootstrap or pending applicants.
 - Use this same real Kit context for cross-user ownership transfer and
   anonymisation. Call Access Control's membership methods with that `trx`,
   and consume any password confirmation with `kitContext` in the same
@@ -406,9 +413,13 @@ sessions. A single sign-out leaves the other sessions in their current mode.
   token. A matching stop clears it successfully. A start against that row
   clears it and returns a context conflict. Do not equate elapsed time with
   a mismatched token or bypass effective admission on business requests.
-- Use the supported Masquerade pruning command for expired records. Only consider
-  replacing the command if its invocation causes a maintenance problem and a
-  release preserves retention and failure reporting. Test cleanup without changing live mode or context semantics.
+- At 1.4 use the configured runtime from `@kevinjohn/adonisjs-masquerade/services/main`.
+  Call `runtime.prune()` in the existing maintenance loop. Do not launch Ace
+  from that loop. Use one bounded pass at a time. If `retentionDrained` is false,
+  let the next pass continue. Report confirmed progress, phase and uncertainty
+  on `E_MASQUERADE_PRUNE_PROGRESS`. Preserve failures and allow later passes
+  to recover. Stop scheduling and await in-flight work before closing the store.
+  Live requests still enforce expiry.
 - The package admits a request against its observed mode once. A later
   switch does not undo work already admitted. Recheck live credentials,
   scope, permissions and resource versions in the owning transaction.

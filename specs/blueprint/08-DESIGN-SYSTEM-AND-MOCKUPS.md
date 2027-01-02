@@ -204,7 +204,7 @@ TimeLens inherits **CapacityLens's exact visual DNA** — dark navy sidebar chro
 ## 2. Swatch Palette (`packages/shared/src/lib/color.ts`)
 
 Use this pinned palette from CapacityLens `packages/shared/src/lib/color.ts`
-at commit `6ee2980d98d4fbc591a3d4ae8826cc145ac2c34c`. TimeLens uses
+at commit `8240a1739ec6586b9bbb59f633d4c3104e1e44d5`. TimeLens uses
 `FALLBACK_PRESET_COLOR = '#e65621'` for new companies and projects.
 Persisted colours must pass `isPresetColor`. The neutral colour is a display
 fallback only and is not a selectable swatch.

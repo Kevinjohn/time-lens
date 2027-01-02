@@ -506,9 +506,9 @@ can be bigint. Validate raw query results separately.
 
 ### Scoped models
 
-Keep `app/services/models/scoped_model.ts` as the single `withCompanyScope` wrapper on member profiles, catalogues, assignments, weeks, entries, batches and lines. Preserve application-assigned UUIDs (`selfAssignPrimaryKey = true`), generated columns and caller transactions. At 0.2 select exactly one implementation against the [scope and deletion checks](../LENS-COE-PLAN.md#qualify-scope-and-deletion-together). Proceed locally if the package evidence is unavailable.
+Keep `app/services/models/scoped_model.ts` as the single `withCompanyScope` wrapper on member profiles, catalogues, assignments, weeks, entries, batches and lines. Preserve application-assigned UUIDs (`selfAssignPrimaryKey = true`), generated columns and caller transactions. At 0.2 select exactly one implementation against the [scope and deletion checks](../LENS-COE-PLAN.md#qualify-scope-and-deletion-together). Test the pinned pair first. Use the local alternative only if the package guard cannot meet the contract.
 
-- Prefer the [CapacityLens wrapper](https://github.com/Kevinjohn/capacitylens/blob/6ee2980d98d4fbc591a3d4ae8826cc145ac2c34c/apps/backend/app/services/models/scoped_model.ts) on a release that passes the persisted instance-write regression without a patch. Require the unpatched CapacityLens consumer and real Soft Delete composition tests. Use `withScopeColumn({ column: 'company_id', allowUnscoped: false })`, `Model.forScope(companyId)` or `query().withScopes((scopes) => scopes.applyScope(companyId))`.
+- Prefer the [CapacityLens wrapper](https://github.com/Kevinjohn/capacitylens/blob/8240a1739ec6586b9bbb59f633d4c3104e1e44d5/apps/backend/app/services/models/scoped_model.ts) with released Scoped Models 0.1.4. CapacityLens already consumes it unpatched. Require the real TimeLens composition test with Soft Delete 0.9.9. Use `withScopeColumn({ column: 'company_id', allowUnscoped: false })`, `Model.forScope(companyId)` or `query().withScopes((scopes) => scopes.applyScope(companyId))`.
 - Otherwise start from [the earlier local implementation](https://github.com/Kevinjohn/capacitylens/blob/1848256fff9e7885d0ca5f4e277fc465d8cdfe06/apps/backend/app/services/models/scoped_model.ts). Use `Model.query().withScopes((scopes) => scopes.forCompany(companyId))`. Strengthen its query tracking and find, fetch, save and delete checks. Deny unsupported shortcuts at the model or builder boundary, including unscoped `pojo()`, quiet writes and bulk mutations. A convention alone cannot enforce refusal. Keep the application free of the CapacityLens patch and remove local enforcement if the package takes over.
 
 Use `InstallationCompanyService` for company discovery and creation. Set
@@ -521,10 +521,7 @@ Require a nonblank authorised scope. Reject a changed stored company. Group disj
 
 Use scoped lookups for mutations. Apply explicit predicates to raw SQL and every join, including membership `scope_id`. Retain the immutable company and parent references, composite keys and triggers in §1. Fail closed on any path where the selected guard cannot preserve the scope.
 
-Unless a qualified [Checked Columns #162](https://github.com/Kevinjohn/oss-adonisjs-lucid-checked-columns/issues/162) replaces the conversion under 10, adapt [CapacityLens’s `booleanColumn`](https://github.com/Kevinjohn/capacitylens/blob/6ee2980d98d4fbc591a3d4ae8826cc145ac2c34c/apps/backend/app/services/models/scalar_column.ts)
-in `app/services/models/scalar_column.ts`. For non-nullable flags, accept
-only booleans on write and integer 0 or 1 on read. Reject malformed values,
-including null, with the table and column name. Keep the database CHECK too.
+[Checked Columns 0.8.1](https://github.com/Kevinjohn/oss-adonisjs-lucid-checked-columns/blob/v0.8.1/src/boolean_column.ts#L28-L47) accepts null and already decoded booleans. Keep one small `booleanColumn` in `app/services/models/scalar_column.ts` for the stricter TimeLens fields. Accept only booleans on write and integer 0 or 1 on read. Reject malformed values, including null, with the table and column name. Keep the database CHECK too. Do not wrap the nullable converter or copy CapacityLens’s weekday convention.
 
 ### Archive lifecycle and version checks
 
@@ -585,7 +582,7 @@ Require one affected row, then re-read the full model with the same scope,
 visibility and transaction. Require loaded `id`, `companyId`, `version` and
 `deletedAt`, including an explicit null for an active row. Refuse partial
 instances before invoking `delete()` or `restore()`. When `deletedAt` is
-missing, v0.9.7 can query by primary key alone before the delete hook runs.
+missing, v0.9.9 can query by primary key alone before the delete hook runs.
 Bind the instance with `useTransaction(trx)` before invoking the lifecycle.
 A failed hook or write rolls back the version reservation
 and all accompanying changes. Advance the version once and verify the resulting

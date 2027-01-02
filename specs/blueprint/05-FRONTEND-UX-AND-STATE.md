@@ -84,14 +84,16 @@ the current state before offering another decision. Never send an approved
 account without an active membership to Track. For `E_ADMISSION_POST_COMMIT`
 explain that the change was saved but follow-up failed. Do not repeat it.
 
-If mail is unavailable, hide open registration and self-service mail actions
+If SMTP is unconfigured, hide open registration and self-service mail actions
 and explain how to contact the operator for access or recovery. A one-time
 invitation creates a new account. Existing users sign in instead. After a lost
 invitation or admission response, reload its list before offering another
-action. Resending replaces the previous link. Use the no-mail path only when SMTP is unavailable.
-Show the link once to the authorised issuer for private sharing. Manual
-delivery suppresses automatic mail for that operation. For a committed
-delivery failure, offer an explicit resend. For an uncertain outcome, refresh
+action. Resending replaces the previous link. The server chooses delivery.
+Show a returned link once to the authorised issuer for private sharing and
+clear it on dismissal or identity change. If `linkUnavailable` is true, explain
+that the invitation was saved, reload the list and offer an explicit resend
+to get a replacement link. For a confirmed mail failure, offer an explicit
+resend by mail. For an uncertain outcome, refresh
 the list and reconcile before offering another action. Never recover a link
 from the list or retain it in a cache, log or notification.
 
@@ -162,6 +164,7 @@ appropriate. Disable write shortcuts in read-only viewing mode.
 - **Footer CTA:** When `company.approvalRequired === true` and week is `'draft'` or `'returned'` with `>= 1` entry: **Submit week for approval** button (disabled with tooltip if a timer is running in this week). When `'submitted'`: **Withdraw submission** button, even if approval was subsequently switched off.
 
 ### 3.2 Track — Week Grid (`/track?view=week&date=YYYY-MM-DD`)
+- Keep the selected week and pending drafts when the viewport changes or the sidebar opens. A layout change alone must never navigate to another week or submit an edit.
 - **Table Columns:** `Project · Task` | 7 Day columns (`Mon 14` through `Sun 20` for Monday start, Sunday through Saturday for Sunday start) | `Row Total` | Remove-empty-row action.
 - **Row Set:** Union of (a) distinct `(projectId, projectTaskId)` pairs present in the week's entries, plus (b) locally pinned blank rows added via **+ Add row** or **Copy last week's rows** (stored in `uiStore.draftWeekRows[weekStartDate]`, never persisted until a cell has duration).
 - **Exact Cell Interaction Contract (matches Edge Cases #1–#3 in Doc 02):**
@@ -199,6 +202,7 @@ Load the paginated `member-options` picker for assignments and person filters. K
 ### 3.6 Clients, Tasks, Team, Settings
 - **Clients (`/clients`), Task Types (`/tasks`):** 25-row paginated create, read, update, archive and restore with an Active/Archived filter. Never offer permanent deletion.
 - **Team (`/team`, `admin`+):** Tabs for **Members** (edit role, employment type, weekly capacity, billable rate, cost rate, suspend/restore, sign out everywhere, **View as member**, anonymise), **Invitations** (invite form, copyable one-time invite link when `!mailConfigured`, resend, revoke), and **Admissions** (approve/decline pending sign-ups). Restrict actions to current server permissions. Suspension and anonymisation retain financial history. Anonymisation requires a reason and password proof; never offer it for the owner. Never restore an anonymised account. Show an authorised **View time** action for each member, opening their time entries with a membership filter. Managers may read team time, while only admins and owners may edit another member’s unlocked entries. In another member’s Track view, show the selected name and a return-to-own-time control. Allow explicit **Add stopped time** for authorised admins and owners, never timer starts, week submission or withdrawal on behalf of someone else. The owner uses a separate **Transfer ownership** flow with an active, verified and admitted admin, both membership versions and password proof. Exclude owner from the ordinary role picker. Refresh identity after transfer.
+- After an interrupted member sign-out or ownership transfer, refresh access before showing the permitted directory and actions. Keep recovery guidance visible even when the dialog closes or the ownership control disappears. Never report success from a lost response. If access is lost, clear private details and use the current account gate. Follow §4.3 for transfer retries.
 - Before suspension or member anonymisation, show counts of unsubmitted and returned weeks and unbilled time. Explain that only the active member can submit those weeks and that anonymisation permanently prevents that submission. Existing submissions can still be reviewed. Never silently submit or approve work.
 - **Privacy controls:** Only owners may change privacy flags, private names or redaction labels. Require a nonempty redaction label for private records. Render projected names for everyone else, including in search, exports and historical views.
 - **Settings (`/settings`, `admin`+):**

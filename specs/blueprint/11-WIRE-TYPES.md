@@ -22,9 +22,12 @@ and booleans. Server validation remains authoritative.
 
 ## Shared conventions
 
+- Issue (201) and resend (200) return `{ invitation }` with `invitationLink`
+  present only for authorised manual delivery. Use no-store and never expose
+  the raw Kit `url` field.
 - Treat the committed invitation responses in 04 as distinct result shapes.
   For issue and resend, `committed: true` has either `emailed: false`
-  with optional `linkUnavailable: true`, or `delivery: 'unknown'` with no
+  (add `linkUnavailable: true` only for manual failure), or `delivery: 'unknown'` with no
   `emailed` field. The latter never asserts that delivery failed.
   For acceptance, `accepted: true, signInRequired: true` leads to sign-in.
   None of these 202 responses carries an invitation link. An ordinary
@@ -53,9 +56,14 @@ and booleans. Server validation remains authoritative.
   applicable. Mutations of existing records use `expectedVersion` and advance
   affected versions transactionally. A missing week has null ID and timestamps,
   version 0 and draft status. An empty week cannot be submitted.
-- Return `{ errors: [{ code, message, field?, rule?, blockedBy? }] }` on
-  failure. `blockedBy` is one of `view_only, sensitive, mutation_not_allowed`.
-  Normal revisioned writes return the named result and `revision`.
+- Return `{ errors: [{ code, message }] }` on failure. Add `field` and `rule`
+  where applicable to validation entries. `E_MASQUERADE_ACTION_BLOCKED` includes
+  `blockedBy` (`view_only`, `sensitive` or `mutation_not_allowed`).
+  Preserve the [enabled admission requirements](https://github.com/Kevinjohn/oss-adonisjs-account-admission/blob/v0.13.0/src/types.ts#L24-L33)
+  in `decision` on the `E_ADMISSION_REQUIRED` entry and `committed: true`
+  on the `E_ADMISSION_POST_COMMIT` entry. Keep these inside `errors`, separate
+  from the top-level invitation results above.
+- Normal revisioned writes return the named result and `revision`.
 - Management lists return `{ data, meta, revision }` with 25 rows. Track and
   unbilled lists use 200. Meta contains `total, perPage, currentPage, lastPage,
   firstPage, firstPageUrl, lastPageUrl, nextPageUrl, previousPageUrl`. The last

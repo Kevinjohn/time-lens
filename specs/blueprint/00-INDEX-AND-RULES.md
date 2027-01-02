@@ -4,7 +4,7 @@ This is the plan for the first self-hosted beta. The documents describe target b
 
 ## 1. Reading guide
 
-Use the [Lens COE plan](../LENS-COE-PLAN.md) for the CapacityLens comparison, reuse decisions and corrections by milestone. Apply its explicit amendments to the owning contracts before building the affected slice. The [four upstream assignments](../LENS-COE-PLAN.md#cross-repository-sequence) are independent of starting 0.1. The [remaining repository decisions](../LENS-COE-PLAN.md#next-only-when-justified) describe when to reconsider reuse. At each first use select one supported implementation and prove the required behaviour.
+Use the [Lens COE plan](../LENS-COE-PLAN.md) for the comparison and corrections by milestone. Apply its amendments before building the affected slice. CapacityLens [PR #3017](https://github.com/Kevinjohn/capacitylens/pull/3017) merged the seven dependency updates. Its [three follow-up issues](../LENS-COE-PLAN.md#cross-repository-sequence) do not block TimeLens. Start 0.1 independently and verify the [published set in 10](./10-OSS-ADOPTION.md#account-package-upgrade-order) at 0.2.
 
 Start with the assigned change in [07](./07-PR-EXECUTION-RUNBOOKS.md). The first milestone ends with an owner inviting a colleague who can log time on a real project and find the saved entry again after a reload. The runbook gives dependencies and evidence for each change. Use the documents below for their respective contracts. Resolve discrepancies in the owning contract and its consumers in the same change.
 
